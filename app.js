@@ -251,14 +251,18 @@ function syncProfileHeaderAndInputs() {
 
   if (profile && profile.name) {
     guestActions.hidden = true;
+    guestActions.style.display = "none";
     userActions.hidden = false;
+    userActions.style.display = "flex";
     navAvatar.textContent = profile.avatar || "✍️";
     navName.textContent = profile.name;
     document.getElementById("host-name").value = profile.name;
     document.getElementById("guest-name").value = profile.name;
   } else {
     guestActions.hidden = false;
+    guestActions.style.display = "flex";
     userActions.hidden = true;
+    userActions.style.display = "none";
   }
 }
 
@@ -418,11 +422,13 @@ function renderResumeBanner() {
   const saved = lastCode ? loadRoomSession(lastCode) : null;
   if (!saved) {
     banner.hidden = true;
+    banner.style.display = "none";
     return;
   }
   const words = (saved.chapters || []).reduce((s, c) => s + countWords(c.content || ""), 0);
   info.textContent = `اتاق ${saved.roomCode} • موضوع: «${saved.selectedTopic}» • ${words} کلمه نوشته‌شده`;
   banner.hidden = false;
+  banner.style.display = "flex";
 }
 
 function connectAsHost() {

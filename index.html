@@ -344,6 +344,28 @@
     </div>
   </dialog>
 
+  <!-- Confirm Leave / End Modal -->
+  <dialog id="confirm-modal" class="modal" aria-labelledby="confirm-title">
+    <div class="modal-inner">
+      <span class="eyebrow">تأیید عملیات</span>
+      <h2 id="confirm-title">خروج از اتاق</h2>
+      <p id="confirm-message" class="result-subtitle"></p>
+
+      <div id="confirm-link-box" class="confirm-link-box" hidden>
+        <p class="confirm-link-hint">برای بازگشت دوباره به این اتاق و ادامه نوشتن، حتماً لینک اتاق را کپی و ذخیره کن:</p>
+        <div class="confirm-link-row">
+          <input type="text" id="confirm-room-url" readonly dir="ltr">
+          <button type="button" id="confirm-copy-link-btn" class="btn btn-outline btn-sm">کپی لینک</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="confirm-ok-btn" class="btn btn-primary">تأیید</button>
+        <button type="button" id="confirm-cancel-btn" class="btn btn-outline">انصراف</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>

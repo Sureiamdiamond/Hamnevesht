@@ -362,6 +362,8 @@ button, input, select, textarea { font-family: inherit; }
 textarea::placeholder {
   text-align: right;
   direction: rtl;
+  color: var(--text-muted);
+  opacity: 0.45;
 }
 
 .code-input {

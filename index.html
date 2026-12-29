@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>هم‌قلم | Hamghalam — مسابقه دو نفره نوشتن کتاب</title>
-  <meta name="description" content="هم‌قلم (Hamghalam) — پلتفرم مسابقه دو نفره نوشتن کتاب؛ اتاق بساز، موضوع انتخاب کن، بنویس و لحظه‌ای وضعیت و تعداد کلمات رقیبت را ببین.">
+  <title>هم‌قلم | Hamghalam — مسابقه گروهی نوشتن کتاب</title>
+  <meta name="description" content="هم‌قلم (Hamghalam) — پلتفرم مسابقه دو تا چهار نفره نوشتن کتاب؛ اتاق بساز، موضوع انتخاب کن، بنویس و لحظه‌ای وضعیت و تعداد کلمات رقبا را ببین.">
   <link rel="icon" href="icon.jpg?v=3" type="image/jpeg">
   <link rel="apple-touch-icon" href="icon.jpg?v=3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=6">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=6" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -58,10 +58,10 @@
     <section id="view-lobby" class="view">
       <div class="container">
         <div class="lobby-hero">
-          <span class="eyebrow">مسابقه زنده دو نفره نویسندگی</span>
-          <h1>دو نویسنده، یک موضوع، <span class="accent">یک مسابقه کتاب‌نویسی</span></h1>
+          <span class="eyebrow">مسابقه زنده ۲ تا ۴ نفره نویسندگی</span>
+          <h1>چند نویسنده، یک موضوع، <span class="accent">یک مسابقه کتاب‌نویسی</span></h1>
           <p class="hero-desc">
-            اتاق بساز یا با کد اتاق وارد شو، موضوع کتاب را انتخاب کن و در ویرایشگر اختصاصی بنویس؛ در طول مسابقه لحظه‌به‌لحظه ببین رقیبت در حال نوشتن است یا نه و تا الان چند کلمه نوشته!
+            اتاق ۲، ۳ یا ۴ نفره بساز، موضوع کتاب را انتخاب کن و در ویرایشگر اختصاصی بنویس؛ در طول مسابقه لحظه‌به‌لحظه ببین کدام رقیب در حال نوشتن است و هرکس چند کلمه نوشته!
           </p>
         </div>
 
@@ -133,24 +133,8 @@
           </div>
         </div>
 
-        <!-- Players Status -->
-        <div class="players-strip">
-          <div class="player-card connected" id="player-host-card">
-            <span class="dot online"></span>
-            <div>
-              <strong id="room-host-name">میزبان</strong>
-              <small>سازنده اتاق</small>
-            </div>
-          </div>
-          <div class="vs-badge">VS</div>
-          <div class="player-card" id="player-guest-card">
-            <span class="dot" id="guest-dot"></span>
-            <div>
-              <strong id="room-guest-name">در انتظار پیوستن رقیب...</strong>
-              <small id="room-guest-sub">کد یا لینک اتاق را برای دوستت بفرست</small>
-            </div>
-          </div>
-        </div>
+        <!-- Players Status (2-4 Players Grid) -->
+        <div class="players-grid" id="room-players-grid"></div>
 
         <!-- Topic Selection -->
         <div class="card room-section">
@@ -169,6 +153,14 @@
         <div class="card room-section">
           <h3>۲. تنظیمات مسابقه</h3>
           <div class="settings-grid">
+            <label class="field">
+              <span>ظرفیت اتاق</span>
+              <select id="setting-max-players">
+                <option value="2">۲ نفره (دوئل)</option>
+                <option value="3">۳ نفره</option>
+                <option value="4" selected>۴ نفره (گروهی)</option>
+              </select>
+            </label>
             <label class="field">
               <span>هدف تعداد کلمات</span>
               <select id="setting-word-goal">
@@ -233,47 +225,21 @@
         </div>
 
         <div class="container arena-layout">
-          <!-- Sidebar: Opponent Live Status & Chapters -->
+          <!-- Sidebar: Live Multi-Player Leaderboard & Chapters -->
           <aside class="arena-sidebar">
-            <!-- Opponent Live Card -->
+            <!-- Live Race Leaderboard Card -->
             <div class="card opponent-card">
-              <div class="opponent-head">
+              <div class="leaderboard-head">
                 <div>
-                  <span class="mini-label">وضعیت زنده رقیب</span>
-                  <h3 id="opp-name-display">رقیب</h3>
+                  <span class="mini-label">جدول زنده مسابقه</span>
+                  <h3>نویسندگان اتاق (<span id="arena-player-count">2</span>)</h3>
                 </div>
-                <span id="opp-typing-badge" class="typing-badge idle">
-                  <span class="typing-dot"></span>
-                  <span id="opp-typing-text">در حال فکر کردن...</span>
-                </span>
+                <span class="live-badge"><span class="live-dot"></span>زنده</span>
               </div>
 
-              <div class="opp-word-count">
-                <strong id="opp-words-display">0</strong>
-                <span>کلمه تا الان نوشته</span>
-              </div>
+              <div id="arena-leaderboard" class="leaderboard-list"></div>
 
-              <div class="progress-block">
-                <div class="progress-meta">
-                  <span>پیشرفت رقیب</span>
-                  <span id="opp-percent-display">0%</span>
-                </div>
-                <div class="progress-track">
-                  <div id="opp-progress-fill" class="progress-fill opponent-fill" style="width: 0%"></div>
-                </div>
-              </div>
-
-              <div class="progress-block">
-                <div class="progress-meta">
-                  <span>پیشرفت شما (<span id="my-words-mini">0</span> کلمه)</span>
-                  <span id="my-percent-display">0%</span>
-                </div>
-                <div class="progress-track">
-                  <div id="my-progress-fill" class="progress-fill my-fill" style="width: 0%"></div>
-                </div>
-              </div>
-
-              <div id="lead-indicator" class="lead-pill">مساوی هستید — شروع کن به نوشتن!</div>
+              <div id="lead-indicator" class="lead-pill">شروع کن به نوشتن تا صدر جدول را بگیری!</div>
             </div>
 
             <!-- Chapters Panel -->
@@ -414,18 +380,7 @@
       <h2 id="result-title">نتیجه مسابقه</h2>
       <p id="result-subtitle" class="result-subtitle"></p>
 
-      <div class="result-scores">
-        <div class="score-box">
-          <span id="res-my-name">شما</span>
-          <strong id="res-my-words">0</strong>
-          <small>کلمه</small>
-        </div>
-        <div class="score-box">
-          <span id="res-opp-name">رقیب</span>
-          <strong id="res-opp-words">0</strong>
-          <small>کلمه</small>
-        </div>
-      </div>
+      <div id="result-scores" class="result-podium"></div>
 
       <div class="modal-actions">
         <button type="button" id="modal-download-btn" class="btn btn-primary">دانلود متن کتاب (.md)</button>

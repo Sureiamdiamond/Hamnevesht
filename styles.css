@@ -201,6 +201,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.lang-btn { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; width: auto; min-width: 40px; padding-inline: 0.55rem; }
 .icon-sun { display: none; }
 [data-theme="dark"] .icon-sun { display: block; }
 [data-theme="dark"] .icon-moon { display: none; }
@@ -364,6 +365,13 @@ textarea::placeholder {
   direction: rtl;
   color: var(--text-muted);
   opacity: 0.45;
+}
+
+[dir="ltr"] .field input::placeholder,
+[dir="ltr"] .custom-topic-row input::placeholder,
+[dir="ltr"] textarea::placeholder {
+  text-align: left;
+  direction: ltr;
 }
 
 .code-input {
@@ -737,7 +745,38 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
   margin-top: 1.5rem;
+}
+
+.room-left-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+[data-theme="dark"] .btn-danger-outline {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+[data-theme="dark"] .btn-danger-outline:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: #f87171;
+  color: #f87171;
 }
 
 /* Writing Arena */

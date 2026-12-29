@@ -594,12 +594,69 @@ document.getElementById("copy-last-link-btn").addEventListener("click", () => {
   if (lastCode) copyRoomLink(lastCode);
 });
 
-document.getElementById("leave-room-btn").addEventListener("click", () => {
+function leaveToLobby() {
+  document.body.classList.remove("focus-mode");
   cleanupNetwork();
+  state.mode = null;
+  state.roomCode = "";
+  state.matchStarted = false;
   setConnectionPill("", false);
   setUrlRoomParam("");
   renderResumeBanner();
   showView("lobby");
+}
+
+// Reusable Confirmation Modal with Room Link Copy
+const confirmModal = document.getElementById("confirm-modal");
+let pendingConfirmAction = null;
+
+function openConfirmModal({ title, message, okLabel, showRoomLink = true, onConfirm }) {
+  document.getElementById("confirm-title").textContent = title;
+  document.getElementById("confirm-message").textContent = message;
+  document.getElementById("confirm-ok-btn").textContent = okLabel || "تأیید";
+
+  const linkBox = document.getElementById("confirm-link-box");
+  const canShowLink = showRoomLink && Boolean(state.roomCode) && state.mode !== "demo";
+  linkBox.hidden = !canShowLink;
+  if (canShowLink) {
+    document.getElementById("confirm-room-url").value = getRoomUrl(state.roomCode);
+  }
+
+  pendingConfirmAction = onConfirm;
+  if (!confirmModal.open) confirmModal.showModal();
+}
+
+document.getElementById("confirm-copy-link-btn").addEventListener("click", () => {
+  copyRoomLink(state.roomCode);
+});
+
+document.getElementById("confirm-cancel-btn").addEventListener("click", () => {
+  pendingConfirmAction = null;
+  confirmModal.close();
+});
+
+document.getElementById("confirm-ok-btn").addEventListener("click", () => {
+  const action = pendingConfirmAction;
+  pendingConfirmAction = null;
+  confirmModal.close();
+  if (typeof action === "function") action();
+});
+
+document.getElementById("leave-room-btn").addEventListener("click", () => {
+  if (state.mode === "demo") {
+    leaveToLobby();
+    return;
+  }
+  const isHost = state.mode === "host";
+  openConfirmModal({
+    title: isHost ? "خروج از اتاق میزبان" : "خروج از اتاق مسابقه",
+    message: isHost
+      ? "با خروج از اتاق، اتصال زنده برای رقیب متوقف می‌شود. آیا مطمئنی می‌خواهی خارج شوی؟"
+      : "آیا مطمئنی می‌خواهی از این اتاق خارج شوی؟",
+    okLabel: "بله، خارج می‌شوم",
+    showRoomLink: true,
+    onConfirm: leaveToLobby
+  });
 });
 
 document.getElementById("start-match-btn").addEventListener("click", () => {
@@ -923,8 +980,19 @@ function openResultModal(customSubtitle) {
 }
 
 document.getElementById("finish-match-btn").addEventListener("click", () => {
-  sendPeerMessage({ type: "finish_match", wordCount: state.myWords });
-  openResultModal();
+  const isHost = state.mode === "host";
+  openConfirmModal({
+    title: isHost ? "پایان دادن به اتاق مسابقه" : "خروج و پایان مسابقه",
+    message: isHost
+      ? "آیا مطمئنی می‌خواهی مسابقه را پایان دهی؟ نتیجه نهایی برای هر دو نفر نمایش داده می‌شود."
+      : "آیا مطمئنی می‌خواهی مسابقه را پایان دهی و از نوشتن خارج شوی؟",
+    okLabel: isHost ? "بله، پایان مسابقه" : "بله، پایان و ثبت",
+    showRoomLink: true,
+    onConfirm: () => {
+      sendPeerMessage({ type: "finish_match", wordCount: state.myWords });
+      openResultModal();
+    }
+  });
 });
 
 document.getElementById("modal-continue-btn").addEventListener("click", () => {
@@ -933,23 +1001,32 @@ document.getElementById("modal-continue-btn").addEventListener("click", () => {
 
 document.getElementById("modal-home-btn").addEventListener("click", () => {
   resultModal.close();
-  document.body.classList.remove("focus-mode");
-  cleanupNetwork();
-  setConnectionPill("", false);
-  setUrlRoomParam("");
-  renderResumeBanner();
-  showView("lobby");
+  leaveToLobby();
 });
 
 document.getElementById("brand-home").addEventListener("click", (e) => {
   e.preventDefault();
-  if (state.matchStarted && !confirm("از صفحه مسابقه خارج شوی؟ (می‌توانی بعداً با لینک اتاق برگردی)")) return;
-  document.body.classList.remove("focus-mode");
-  cleanupNetwork();
-  setConnectionPill("", false);
-  setUrlRoomParam("");
-  renderResumeBanner();
-  showView("lobby");
+  if (!state.roomCode) return;
+  if (state.mode === "demo") {
+    leaveToLobby();
+    return;
+  }
+  openConfirmModal({
+    title: "بازگشت به صفحه اصلی",
+    message: "هنوز داخل اتاق مسابقه هستی. مطمئنی می‌خواهی از صفحه خارج شوی؟",
+    okLabel: "بله، برگرد به صفحه اصلی",
+    showRoomLink: true,
+    onConfirm: leaveToLobby
+  });
+});
+
+// Warn before closing or refreshing the browser tab while in a room
+window.addEventListener("beforeunload", (e) => {
+  if ((state.mode === "host" || state.mode === "guest") && state.roomCode) {
+    saveRoomSession();
+    e.preventDefault();
+    e.returnValue = "برای بازگشت دوباره به اتاق، مطمئن شو لینک اتاق را کپی کرده‌ای.";
+  }
 });
 
 // Auto-resume saved room OR pre-fill invite link (?room=HK-XXXX)

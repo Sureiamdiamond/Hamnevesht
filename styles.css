@@ -1,39 +1,47 @@
 :root {
-  --bg: #faf7f2;
-  --bg-alt: #f2ece1;
+  --bg: #f6f8fc;
+  --bg-alt: #edf2fb;
   --surface: #ffffff;
-  --text: #1c1917;
-  --text-muted: #57534e;
-  --border: #e5ddd0;
-  --accent: #b45309;
-  --accent-hover: #92400e;
-  --accent-soft: #fef3c7;
-  --opp: #2563eb;
-  --opp-soft: #dbeafe;
+  --text: #132344;
+  --text-muted: #516180;
+  --border: #d9e2f2;
+  --accent: #f05223;
+  --accent-hover: #d44217;
+  --accent-soft: rgba(240, 82, 35, 0.12);
+  --brand-blue: #1a3687;
+  --brand-blue-hover: #142a6b;
+  --brand-blue-soft: rgba(26, 54, 135, 0.11);
+  --gold: #f5a623;
+  --opp: #1a3687;
+  --opp-soft: rgba(26, 54, 135, 0.11);
   --success: #15803d;
   --success-soft: #dcfce7;
-  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
-  --shadow-md: 0 12px 32px rgba(28, 25, 23, 0.08);
+  --shadow-sm: 0 2px 6px rgba(19, 35, 68, 0.05);
+  --shadow-md: 0 14px 34px rgba(19, 35, 68, 0.09);
   --radius: 16px;
   --radius-sm: 10px;
 }
 
 [data-theme="dark"] {
-  --bg: #13110f;
-  --bg-alt: #1b1815;
-  --surface: #221f1b;
-  --text: #f5f1ea;
-  --text-muted: #a8a29e;
-  --border: #332e29;
-  --accent: #f59e0b;
-  --accent-hover: #d97706;
-  --accent-soft: rgba(245, 158, 11, 0.16);
+  --bg: #0b1224;
+  --bg-alt: #111b33;
+  --surface: #162240;
+  --text: #f3f6fc;
+  --text-muted: #9eb0d1;
+  --border: #25365e;
+  --accent: #ff6b3d;
+  --accent-hover: #f05223;
+  --accent-soft: rgba(255, 107, 61, 0.16);
+  --brand-blue: #4f7cff;
+  --brand-blue-hover: #3b66eb;
+  --brand-blue-soft: rgba(79, 124, 255, 0.18);
+  --gold: #fbbf24;
   --opp: #60a5fa;
   --opp-soft: rgba(96, 165, 250, 0.16);
   --success: #4ade80;
   --success-soft: rgba(74, 222, 128, 0.15);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 16px 36px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.48);
 }
 
 *,
@@ -86,11 +94,34 @@ button, input, select, textarea { font-family: inherit; }
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: #fff;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  padding: 2px;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.hero-logo {
+  display: block;
+  width: 152px;
+  height: 152px;
+  margin: 0 auto 1.15rem;
+  object-fit: contain;
+  border-radius: 26px;
+  background: #ffffff;
+  padding: 8px;
+  border: 2px solid color-mix(in srgb, var(--brand-blue) 22%, var(--border));
+  box-shadow: 0 12px 28px rgba(26, 54, 135, 0.14);
 }
 
 .brand-text {
@@ -214,6 +245,24 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: var(--radius);
   padding: 1.5rem;
   box-shadow: var(--shadow-sm);
+}
+
+.card-host {
+  border-top: 4px solid var(--accent);
+}
+
+.card-guest {
+  border-top: 4px solid var(--brand-blue);
+}
+
+.card-guest .btn-outline {
+  border-color: var(--brand-blue);
+  color: var(--brand-blue);
+}
+
+.card-guest .btn-outline:hover:not(:disabled) {
+  background: var(--brand-blue);
+  color: #fff;
 }
 
 .card-badge {
@@ -389,15 +438,16 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 .vs-badge {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 999px;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 0.85rem;
-  background: var(--accent-soft);
-  color: var(--accent);
+  font-size: 0.88rem;
+  background: linear-gradient(135deg, var(--accent), var(--brand-blue));
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(240, 82, 35, 0.28);
 }
 
 .room-section { margin-bottom: 1.25rem; }

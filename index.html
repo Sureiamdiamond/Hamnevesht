@@ -9,12 +9,12 @@
   <link rel="apple-touch-icon" href="icon.png?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=18">
+  <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="app.js?v=19" defer></script>
+  <script src="app.js?v=20" defer></script>
 </head>
-<body>
+<body data-view="lobby" data-auth="guest">
   <header class="site-header">
     <div class="container header-inner">
       <a href="#" class="brand" id="brand-home" aria-label="هم‌نوشت">
@@ -36,7 +36,7 @@
           </button>
           <button type="button" id="logout-nav-btn" class="btn btn-ghost btn-sm" data-i18n="nav_logout">خروج</button>
         </div>
-        <button type="button" id="gallery-nav-btn" class="btn btn-ghost btn-sm" title="گالری و برترین نویسندگان">🏆 گالری</button>
+        <button type="button" id="gallery-nav-btn" class="btn btn-ghost btn-sm" title="گالری و برترین نویسندگان" data-i18n="nav_gallery">گالری</button>
         <button type="button" id="lang-toggle" class="icon-btn lang-btn" aria-label="تغییر زبان / Switch language" title="تغییر زبان / Language">EN</button>
         <button type="button" id="theme-toggle" class="icon-btn" aria-label="تغییر تم روشن و تاریک" title="تغییر تم">
           <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -54,15 +54,49 @@
   <main>
     <!-- VIEW 1: LOBBY -->
     <section id="view-lobby" class="view">
-      <div class="container">
-        <div class="lobby-hero">
-          <span class="eyebrow" data-i18n="hero_eyebrow">مسابقه زنده ۲ تا ۴ نفره نویسندگی</span>
-          <h1 data-i18n-html="hero_title">چند نویسنده، یک موضوع، <span class="accent">یک مسابقه کتاب‌نویسی</span></h1>
-          <p class="hero-desc" data-i18n="hero_desc">
-            اتاق ۲، ۳ یا ۴ نفره بساز، موضوع کتاب را انتخاب کن و در ویرایشگر اختصاصی بنویس؛ در طول مسابقه لحظه‌به‌لحظه ببین کدام رقیب در حال نوشتن است و هرکس چند کلمه نوشته!
-          </p>
-        </div>
+      <div class="hero-band">
+        <div class="container hero-grid">
+          <div class="lobby-hero">
+            <h1 data-i18n="hero_title">یک موضوع، چند نویسنده؛ کی زودتر می‌نویسد؟</h1>
+            <p class="hero-desc" data-i18n="hero_desc">با دوستانت یک اتاق ۲ تا ۴ نفره بساز، موضوع را انتخاب کنید و هم‌زمان بنویسید. تعداد کلمه‌های هر نفر را زنده می‌بینی.</p>
+            <p id="invite-note" class="invite-note" hidden></p>
+            <div class="hero-actions">
+              <div id="lobby-auth-gate" class="auth-gate-actions">
+                <button type="button" id="gate-signup-btn" class="btn btn-primary btn-lg" data-i18n="gate_signup">ساخت حساب رایگان</button>
+                <button type="button" id="gate-login-btn" class="btn btn-on-blue btn-lg" data-i18n="nav_login">ورود</button>
+              </div>
+              <button type="button" id="start-demo-btn" class="btn btn-link-on-blue btn-lg" data-i18n="demo_btn">تمرین تنهایی، بدون ثبت‌نام</button>
+            </div>
+            <p class="hero-note" data-i18n="gate_desc">حساب لازم است تا نوشته‌ها، تاریخچه مسابقه‌ها و نشان‌هایت ذخیره بمانند.</p>
+          </div>
 
+          <figure class="race-sheet">
+            <figcaption>
+              <span><small data-i18n="sample_topic_label">نمونه یک مسابقه</small><strong data-i18n="sample_topic">آخرین کتاب‌فروشی زمین</strong></span>
+              <span class="race-clock" dir="ltr">08:42</span>
+            </figcaption>
+            <ol class="lanes">
+            <li class="lane lane-a" style="--w:77%">
+              <span class="lane-who"><span aria-hidden="true">🌙</span> <span data-i18n="sample_p1">سارا</span></span>
+              <span class="lane-count"><strong>۳۸۶</strong> <span data-i18n="word_unit">کلمه</span></span>
+              <span class="ink-track"><span class="ink"></span></span>
+            </li>
+            <li class="lane lane-b" style="--w:68%">
+              <span class="lane-who"><span aria-hidden="true">✍️</span> <span data-i18n="sample_you">تو</span></span>
+              <span class="lane-count"><strong>۳۴۱</strong> <span data-i18n="word_unit">کلمه</span></span>
+              <span class="ink-track"><span class="ink"></span></span>
+            </li>
+            <li class="lane lane-c" style="--w:42%">
+              <span class="lane-who"><span aria-hidden="true">🦉</span> <span data-i18n="sample_p2">نیما</span></span>
+              <span class="lane-count"><strong>۲۱۰</strong> <span data-i18n="word_unit">کلمه</span></span>
+              <span class="ink-track"><span class="ink"></span></span>
+            </li>
+            </ol>
+          </figure>
+        </div>
+      </div>
+
+      <div class="container lobby-tools">
         <div id="resume-banner" class="resume-banner" hidden>
           <div>
             <strong>مسابقه ناتمام داری!</strong>
@@ -74,20 +108,9 @@
           </div>
         </div>
 
-        <div id="lobby-auth-gate" class="card auth-gate-card">
-          <span class="eyebrow" data-i18n="gate_eyebrow">ورود الزامی است</span>
-          <h2 data-i18n="gate_title">برای ساخت یا ورود به اتاق، اول وارد حسابت شو</h2>
-          <p class="card-desc" data-i18n="gate_desc">با حساب کاربری هم‌نوشت، همه داستان‌ها، مقاله‌ها، تاریخچه مسابقات و اچیومنت‌هایت همیشه ذخیره و در دسترس می‌مانند.</p>
-          <div class="auth-gate-actions">
-            <button type="button" id="gate-login-btn" class="btn btn-primary btn-lg" data-i18n="nav_login">ورود</button>
-            <button type="button" id="gate-signup-btn" class="btn btn-outline btn-lg" data-i18n="nav_signup">ثبت‌نام</button>
-          </div>
-        </div>
-
         <div id="lobby-cards" class="lobby-cards" hidden>
           <!-- Create Room -->
           <div class="card card-host">
-            <div class="card-badge" data-i18n="host_badge">میزبان</div>
             <h2 data-i18n="create_title">ساخت اتاق جدید</h2>
             <p class="card-desc" data-i18n="create_desc">یک اتاق اختصاصی بساز و کد یا لینک آن را برای دوستت بفرست تا وارد مسابقه شود.</p>
             <form id="create-room-form" class="stack-form">
@@ -101,7 +124,6 @@
 
           <!-- Join Room -->
           <div class="card card-guest">
-            <div class="card-badge badge-alt" data-i18n="guest_badge">مهمان</div>
             <h2 data-i18n="join_title">ورود به اتاق رقیب</h2>
             <p class="card-desc" data-i18n="join_desc">کد اتاقی که دوستت فرستاده را وارد کن و مستقیم وارد لابی انتخاب موضوع شو.</p>
             <form id="join-room-form" class="stack-form">
@@ -117,10 +139,24 @@
             </form>
           </div>
         </div>
+      </div>
 
-        <div class="demo-bar">
-          <span data-i18n="demo_prompt">می‌خواهی الان تنهایی محیط مسابقه را امتحان کنی؟</span>
-          <button type="button" id="start-demo-btn" class="btn btn-ghost" data-i18n="demo_btn">شروع مسابقه آزمایشی با رقیب شبیه‌سازی‌شده</button>
+      <div class="container lobby-about">
+        <div class="about-col">
+          <h2 data-i18n="steps_title">مسابقه چطور پیش می‌رود؟</h2>
+          <ol class="steps">
+            <li><strong data-i18n="step1_t">اتاق بساز</strong><span data-i18n="step1_d">کد یا لینک اتاق را برای دوستانت بفرست.</span></li>
+            <li><strong data-i18n="step2_t">موضوع و زمان را انتخاب کنید</strong><span data-i18n="step2_d">از موضوع‌های آماده، گردونه تصادفی یا موضوع دلخواه خودتان.</span></li>
+            <li><strong data-i18n="step3_t">بنویس و رأی بده</strong><span data-i18n="step3_d">آخر کار داستان همدیگر را بخوانید، رأی بدهید و داستانت را در گالری منتشر کن.</span></li>
+          </ol>
+        </div>
+        <div class="about-col">
+          <h2 data-i18n="modes_title">سه جور مسابقه</h2>
+          <dl class="modes">
+            <div><dt data-i18n="mode1_t">داستان</dt><dd><strong data-i18n="mode1_n">۱۵۰ تا ۴۰۰۰</strong> <span data-i18n="mode1_d">کلمه، با فصل‌بندی کتاب</span></dd></div>
+            <div><dt data-i18n="mode2_t">مقاله علمی</dt><dd><strong data-i18n="mode2_n">۳۴۰۰ تا ۴۶۰۰</strong> <span data-i18n="mode2_d">کلمه، با ابزار ارجاع و فرمول</span></dd></div>
+            <div><dt data-i18n="mode3_t">داستان کلمه‌ای</dt><dd><strong data-i18n="mode3_n">۳ تا ۱۰</strong> <span data-i18n="mode3_d">کلمه، نه یکی کمتر نه بیشتر</span></dd></div>
+          </dl>
         </div>
       </div>
     </section>
@@ -130,7 +166,6 @@
       <div class="container">
         <div class="room-top">
           <div>
-            <span class="eyebrow">اتاق مسابقه آماده است</span>
             <h2>انتخاب موضوع و تنظیمات کتاب</h2>
           </div>
           <div class="room-code-box">
@@ -141,17 +176,16 @@
           </div>
         </div>
 
-        <!-- Players Status (2-4 Players Grid) -->
-        <div class="players-grid" id="room-players-grid"></div>
-
+        <div class="room-layout">
+          <div class="room-main">
         <!-- Topic Selection -->
         <div class="card room-section">
           <div class="section-title-row">
             <div>
-              <h3>۱. انتخاب موضوع کتاب</h3>
+              <h3>موضوع کتاب</h3>
               <span class="hint" id="topic-sync-hint">انتخاب موضوع به‌صورت زنده برای هر دو نفر نمایش داده می‌شود</span>
             </div>
-            <button type="button" id="spin-topic-btn" class="btn btn-outline btn-sm">🎲 گردونه انتخاب تصادفی</button>
+            <button type="button" id="spin-topic-btn" class="btn btn-outline btn-sm">انتخاب تصادفی</button>
           </div>
           <div id="topic-grid" class="topic-grid"></div>
           <div class="custom-topic-row">
@@ -160,24 +194,9 @@
           </div>
         </div>
 
-        <!-- Lobby Mini Chat -->
-        <div class="card room-section chat-card">
-          <div class="section-title-row">
-            <h3>چت سریع لابی</h3>
-            <span class="hint">برای هماهنگی و کری‌خوانی قبل از شروع</span>
-          </div>
-          <div id="lobby-chat-messages" class="chat-messages">
-            <div class="chat-empty">هنوز پیامی ارسال نشده — سلام کن! 👋</div>
-          </div>
-          <form id="lobby-chat-form" class="chat-form">
-            <input type="text" id="lobby-chat-input" placeholder="پیامت را بنویس..." maxlength="180" autocomplete="off">
-            <button type="submit" class="btn btn-primary btn-sm">ارسال</button>
-          </form>
-        </div>
-
         <!-- Match Settings -->
         <div class="card room-section">
-          <h3>۲. تنظیمات مسابقه</h3>
+          <h3>تنظیمات مسابقه</h3>
           <div class="settings-grid">
             <label class="field">
               <span>نوع نوشته</span>
@@ -236,6 +255,30 @@
               </select>
             </label>
           </div>
+        </div>
+
+          </div>
+          <aside class="room-side">
+        <!-- Players Status (2-4 Players Grid) -->
+        <h3 class="side-title">نویسنده‌های اتاق</h3>
+        <div class="players-grid" id="room-players-grid"></div>
+
+        <!-- Lobby Mini Chat -->
+        <div class="card room-section chat-card">
+          <div class="section-title-row">
+            <h3>چت سریع لابی</h3>
+            <span class="hint">برای هماهنگی و کری‌خوانی قبل از شروع</span>
+          </div>
+          <div id="lobby-chat-messages" class="chat-messages">
+            <div class="chat-empty">هنوز پیامی ارسال نشده — سلام کن! 👋</div>
+          </div>
+          <form id="lobby-chat-form" class="chat-form">
+            <input type="text" id="lobby-chat-input" placeholder="پیامت را بنویس..." maxlength="180" autocomplete="off">
+            <button type="submit" class="btn btn-primary btn-sm">ارسال</button>
+          </form>
+        </div>
+
+          </aside>
         </div>
 
         <div class="room-footer-actions">
@@ -368,8 +411,7 @@
       <div class="container">
         <div class="room-top">
           <div>
-            <span class="eyebrow">پروفایل نویسنده</span>
-            <h2>حساب نویسندگی، اچیومنت‌ها و تاریخچه کتاب‌ها</h2>
+            <h2>پروفایل نویسنده</h2>
           </div>
           <button type="button" id="profile-back-btn" class="btn btn-outline">بازگشت به صفحه اصلی</button>
         </div>
@@ -449,7 +491,6 @@
       <div class="container">
         <div class="room-top">
           <div>
-            <span class="eyebrow">تالار افتخارات هم‌نوشت</span>
             <h2>برترین نویسندگان و گالری داستان‌ها</h2>
           </div>
           <button type="button" id="gallery-back-btn" class="btn btn-outline">بازگشت به صفحه اصلی</button>
@@ -458,7 +499,7 @@
         <div class="gallery-layout">
           <div class="card">
             <div class="section-title-row">
-              <h3>🏆 برترین نویسندگان</h3>
+              <h3>برترین نویسندگان</h3>
               <span class="hint">بر اساس مجموع کلمات و پیروزی‌ها</span>
             </div>
             <div id="global-leaderboard" class="global-lb-list"></div>
@@ -466,7 +507,7 @@
 
           <div class="card">
             <div class="section-title-row">
-              <h3>📚 گالری داستان‌های منتشرشده</h3>
+              <h3>داستان‌های منتشرشده</h3>
               <span class="hint">داستان‌های برتر را بخوان و لایک کن</span>
             </div>
             <div id="public-gallery-list" class="public-gallery-list"></div>
@@ -505,7 +546,6 @@
   <!-- Confirm Leave / End Modal -->
   <dialog id="confirm-modal" class="modal" aria-labelledby="confirm-title">
     <div class="modal-inner">
-      <span class="eyebrow">تأیید عملیات</span>
       <h2 id="confirm-title">خروج از اتاق</h2>
       <p id="confirm-message" class="result-subtitle"></p>
 
@@ -541,7 +581,7 @@
         </label>
         <label class="field">
           <span>رمز عبور</span>
-          <input type="password" id="login-password" placeholder="رمز عبور خود را وارد کنید" required autocomplete="current-password" dir="ltr">
+          <span class="pass-wrap"><input type="password" id="login-password" placeholder="رمز عبور خود را وارد کنید" required autocomplete="current-password" dir="ltr"><button type="button" class="pass-toggle" data-for="login-password" aria-pressed="false">نمایش</button></span>
         </label>
         <button type="submit" class="btn btn-primary btn-lg">ورود به حساب</button>
       </form>
@@ -558,7 +598,8 @@
         </label>
         <label class="field">
           <span>رمز عبور</span>
-          <input type="password" id="signup-password" placeholder="حداقل ۶ کاراکتر، یک حرف بزرگ و یک حرف کوچک انگلیسی" required minlength="6" autocomplete="new-password" dir="ltr">
+          <span class="pass-wrap"><input type="password" id="signup-password" placeholder="رمز عبور خود را وارد کنید" aria-describedby="pass-rule" required minlength="6" autocomplete="new-password" dir="ltr"><button type="button" class="pass-toggle" data-for="signup-password" aria-pressed="false">نمایش</button></span>
+          <small id="pass-rule" class="field-hint" data-i18n="ph_signup_pass">حداقل ۶ کاراکتر، یک حرف بزرگ و یک حرف کوچک انگلیسی</small>
         </label>
         <div class="field">
           <span>انتخاب آواتار</span>

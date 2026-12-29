@@ -239,6 +239,8 @@ function showView(name) {
   viewArena.hidden = name !== "arena";
   viewProfile.hidden = name !== "profile";
   if (viewGallery) viewGallery.hidden = name !== "gallery";
+  document.body.dataset.view = name;
+  window.scrollTo(0, 0);
 }
 
 function setConnectionPill(text, visible = true) {
@@ -407,6 +409,7 @@ function syncProfileHeaderAndInputs() {
   const authGate = document.getElementById("lobby-auth-gate");
   const lobbyCards = document.getElementById("lobby-cards");
   const resumeBanner = document.getElementById("resume-banner");
+  document.body.dataset.auth = profile && profile.name ? "user" : "guest";
 
   if (profile && profile.name) {
     if (guestActions) { guestActions.hidden = true; guestActions.style.display = "none"; }
@@ -1403,6 +1406,15 @@ document.getElementById("gate-login-btn")?.addEventListener("click", () => openA
 document.getElementById("gate-signup-btn")?.addEventListener("click", () => openAuthModal("signup"));
 document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
 document.getElementById("tab-signup").addEventListener("click", () => switchAuthTab("signup"));
+document.querySelectorAll(".pass-toggle").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = document.getElementById(btn.dataset.for);
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "پنهان" : "نمایش";
+    btn.setAttribute("aria-pressed", String(show));
+  });
+});
 document.getElementById("auth-close-btn").addEventListener("click", () => authModal.close());
 let authModalPointerDownOnBackdrop = false;
 authModal.addEventListener("pointerdown", (e) => {
@@ -2296,6 +2308,13 @@ window.addEventListener("beforeunload", (e) => {
   }
 
   document.getElementById("join-code").value = code;
+  if (!loadProfile()) {
+    // Logged-out visitors can't see the join form yet: tell them why they should sign in.
+    const note = document.getElementById("invite-note");
+    note.textContent = I18N[currentLang].invite_note.replace("{code}", code);
+    note.hidden = false;
+    return;
+  }
   document.getElementById("guest-name").focus();
   showToast(`کد اتاق ${code} آماده است — نامت را بنویس و وارد شو!`);
 })();
@@ -2311,21 +2330,14 @@ const I18N = {
     nav_login: "ورود",
     nav_signup: "ثبت‌نام",
     nav_logout: "خروج",
-    hero_eyebrow: "مسابقه زنده ۲ تا ۴ نفره نویسندگی",
-    hero_title: 'چند نویسنده، یک موضوع، <span class="accent">یک مسابقه کتاب‌نویسی</span>',
-    hero_desc: "اتاق ۲، ۳ یا ۴ نفره بساز، موضوع کتاب را انتخاب کن و در ویرایشگر اختصاصی بنویس؛ در طول مسابقه لحظه‌به‌لحظه ببین کدام رقیب در حال نوشتن است و هرکس چند کلمه نوشته!",
-    host_badge: "میزبان",
     create_title: "ساخت اتاق جدید",
     create_desc: "یک اتاق اختصاصی بساز و کد یا لینک آن را برای دوستت بفرست تا وارد مسابقه شود.",
-    guest_badge: "مهمان",
     join_title: "ورود به اتاق رقیب",
     join_desc: "کد اتاقی که دوستت فرستاده را وارد کن و مستقیم وارد لابی انتخاب موضوع شو.",
     writer_name_label: "نام نویسنده (شما)",
     room_code_label: "کد اتاق",
     create_btn: "ساخت اتاق مسابقه",
     join_btn: "ورود به اتاق",
-    demo_prompt: "می‌خواهی الان تنهایی محیط مسابقه را امتحان کنی؟",
-    demo_btn: "شروع مسابقه آزمایشی با رقیب شبیه‌سازی‌شده",
     leave_room: "خروج از اتاق",
     close_room: "بستن کامل اتاق",
     ph_name: "نام مورد نظر خود را وارد کنید",
@@ -2344,33 +2356,50 @@ const I18N = {
     lang_btn: "EN",
     brand_fa: "هم‌نوشت",
     brand_en: "Hamnevesht",
-    gate_eyebrow: "ورود الزامی است",
-    gate_title: "برای ساخت یا ورود به اتاق، اول وارد حسابت شو",
-    gate_desc: "با حساب کاربری هم‌نوشت، همه داستان‌ها، مقاله‌ها، تاریخچه مسابقات و اچیومنت‌هایت همیشه ذخیره و در دسترس می‌مانند."
+    hero_title: "یک موضوع، چند نویسنده؛ کی زودتر می‌نویسد؟",
+    hero_desc: "با دوستانت یک اتاق ۲ تا ۴ نفره بساز، موضوع را انتخاب کنید و هم‌زمان بنویسید. تعداد کلمه‌های هر نفر را زنده می‌بینی.",
+    gate_signup: "ساخت حساب رایگان",
+    demo_btn: "تمرین تنهایی، بدون ثبت‌نام",
+    gate_desc: "حساب لازم است تا نوشته‌ها، تاریخچه مسابقه‌ها و نشان‌هایت ذخیره بمانند.",
+    sample_topic_label: "نمونه یک مسابقه",
+    sample_topic: "آخرین کتاب‌فروشی زمین",
+    sample_p1: "سارا",
+    word_unit: "کلمه",
+    sample_you: "تو",
+    sample_p2: "نیما",
+    steps_title: "مسابقه چطور پیش می‌رود؟",
+    step1_t: "اتاق بساز",
+    step1_d: "کد یا لینک اتاق را برای دوستانت بفرست.",
+    step2_t: "موضوع و زمان را انتخاب کنید",
+    step2_d: "از موضوع‌های آماده، گردونه تصادفی یا موضوع دلخواه خودتان.",
+    step3_t: "بنویس و رأی بده",
+    step3_d: "آخر کار داستان همدیگر را بخوانید، رأی بدهید و داستانت را در گالری منتشر کن.",
+    modes_title: "سه جور مسابقه",
+    mode1_t: "داستان",
+    mode1_n: "۱۵۰ تا ۴۰۰۰",
+    mode1_d: "کلمه، با فصل‌بندی کتاب",
+    mode2_t: "مقاله علمی",
+    mode2_n: "۳۴۰۰ تا ۴۶۰۰",
+    mode2_d: "کلمه، با ابزار ارجاع و فرمول",
+    mode3_t: "داستان کلمه‌ای",
+    mode3_n: "۳ تا ۱۰",
+    mode3_d: "کلمه، نه یکی کمتر نه بیشتر",
+    nav_gallery: "گالری",
+    invite_note: "به اتاق {code} دعوت شده‌ای. وارد حسابت شو تا مستقیم به همان اتاق برسی."
   },
   en: {
     title: "Hamnevesht — Multiplayer Book Writing Race",
-    gate_eyebrow: "Account Required",
-    gate_title: "Sign in to create or join a writing room",
-    gate_desc: "With a Hamnevesht account, all your stories, papers, race history, and achievements stay saved and synced.",
     nav_login: "Log In",
     nav_signup: "Sign Up",
     nav_logout: "Log Out",
-    hero_eyebrow: "Live 2–4 Player Writing Competition",
-    hero_title: 'Multiple writers, one prompt, <span class="accent">one book-writing race</span>',
-    hero_desc: "Create a 2, 3, or 4-player room, pick a book topic, and write in a focused editor while seeing live who is typing and every writer's word count!",
-    host_badge: "Host",
     create_title: "Create New Room",
     create_desc: "Start a private room and share the code or link so friends can join the race.",
-    guest_badge: "Guest",
     join_title: "Join a Room",
     join_desc: "Enter the room code your friend sent and jump straight into the topic lobby.",
     writer_name_label: "Writer Name (You)",
     room_code_label: "Room Code",
     create_btn: "Create Race Room",
     join_btn: "Join Room",
-    demo_prompt: "Want to try the writing arena solo right now?",
-    demo_btn: "Start Practice Race vs Simulated Writers",
     leave_room: "Leave Room",
     close_room: "Close Room",
     ph_name: "Enter your desired name",
@@ -2388,7 +2417,37 @@ const I18N = {
     history_btn: "All History",
     lang_btn: "FA",
     brand_fa: "Hamnevesht",
-    brand_en: "هم‌نوشت"
+    brand_en: "هم‌نوشت",
+    hero_title: "One prompt, many writers. Who gets there first?",
+    hero_desc: "Open a room for 2 to 4 friends, pick a topic and write at the same time. You see everyone's word count live.",
+    gate_signup: "Create a free account",
+    demo_btn: "Practise solo, no account",
+    gate_desc: "An account keeps your writing, race history and badges saved.",
+    sample_topic_label: "A sample race",
+    sample_topic: "The last bookshop on Earth",
+    sample_p1: "Sara",
+    sample_you: "You",
+    sample_p2: "Nima",
+    word_unit: "words",
+    steps_title: "How a race works",
+    step1_t: "Open a room",
+    step1_d: "Send the room code or link to your friends.",
+    step2_t: "Pick a topic and a time",
+    step2_d: "Use a ready topic, the random wheel or one of your own.",
+    step3_t: "Write, then vote",
+    step3_d: "Read each other's stories, vote, and publish yours to the gallery.",
+    modes_title: "Three kinds of race",
+    mode1_t: "Story",
+    mode1_n: "150 to 4000",
+    mode1_d: "words, split into chapters",
+    mode2_t: "Research paper",
+    mode2_n: "3400 to 4600",
+    mode2_d: "words, with citation and formula tools",
+    mode3_t: "Tiny story",
+    mode3_n: "3 to 10",
+    mode3_d: "words, not one more or less",
+    nav_gallery: "Gallery",
+    invite_note: "You're invited to room {code}. Sign in and you'll go straight to it."
   }
 };
 
@@ -2432,7 +2491,7 @@ function applyLanguage(lang) {
   setPh("login-identifier", t.ph_identifier);
   setPh("signup-identifier", t.ph_identifier);
   setPh("login-password", t.ph_login_pass);
-  setPh("signup-password", t.ph_signup_pass);
+  setPh("signup-password", t.ph_login_pass);
   setPh("profile-name-input", t.ph_name);
   setPh("signup-name", t.ph_name);
 

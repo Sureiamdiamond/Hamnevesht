@@ -55,6 +55,17 @@
           </p>
         </div>
 
+        <div id="resume-banner" class="resume-banner" hidden>
+          <div>
+            <strong>مسابقه ذخیره‌شده داری!</strong>
+            <span id="resume-banner-info"></span>
+          </div>
+          <div class="resume-banner-actions">
+            <button type="button" id="resume-last-btn" class="btn btn-primary btn-sm">بازگشت به اتاق</button>
+            <button type="button" id="copy-last-link-btn" class="btn btn-outline btn-sm">کپی لینک اتاق</button>
+          </div>
+        </div>
+
         <div class="lobby-cards">
           <!-- Create Room -->
           <div class="card">
@@ -108,7 +119,7 @@
             <span>کد اتاق:</span>
             <strong id="display-room-code" dir="ltr">---</strong>
             <button type="button" id="copy-code-btn" class="btn btn-outline btn-sm">کپی کد</button>
-            <button type="button" id="copy-link-btn" class="btn btn-outline btn-sm">کپی لینک دعوت</button>
+            <button type="button" id="copy-link-btn" class="btn btn-outline btn-sm">کپی لینک اتاق</button>
           </div>
         </div>
 
@@ -203,6 +214,7 @@
             </div>
 
             <div class="arena-top-actions">
+              <button type="button" id="arena-copy-link-btn" class="btn btn-outline btn-sm">کپی لینک اتاق</button>
               <button type="button" id="focus-mode-btn" class="btn btn-outline btn-sm">حالت تمرکز</button>
               <button type="button" id="export-book-btn" class="btn btn-outline btn-sm">دانلود کتاب</button>
               <button type="button" id="finish-match-btn" class="btn btn-primary btn-sm">پایان مسابقه</button>

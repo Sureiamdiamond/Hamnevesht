@@ -7,7 +7,7 @@ const TOPICS = [
   { id: "t6", title: "شهری که کسی در آن نمی‌خوابد", desc: "داستان نویسنده‌ای که برای اولین بار خواب می‌بیند" }
 ];
 
-const AVATARS = ["✍️", "📖", "🪶", "🦉", "☕", "🌙", "🔥", "🎭"];
+const AVATARS = ["✍️", "📖", "🪶", "🦉", "☕", "🌙", "🔥", "🎭", "🦊", "🌟", "🎨"];
 
 const ACHIEVEMENTS = [
   { id: "first_profile", icon: "🪶", title: "اولین گام", desc: "پروفایل نویسندگی خودت را ساختی", check: (p, h) => Boolean(p && p.name) },

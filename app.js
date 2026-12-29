@@ -77,6 +77,8 @@ const state = {
   selectedTopic: TOPICS[0].title,
   wordGoal: 500,
   durationMin: 15,
+  writingMode: "story", // "story" | "scientific" | "micro"
+  microWords: 6,
   matchStarted: false,
   endTime: null,
   remainingSec: 15 * 60,
@@ -708,6 +710,8 @@ function broadcastRoomSync() {
     topic: state.selectedTopic,
     wordGoal: state.wordGoal,
     durationMin: state.durationMin,
+    writingMode: state.writingMode,
+    microWords: state.microWords,
     maxPlayers: state.maxPlayers,
     matchStarted: state.matchStarted,
     endTime: state.endTime,
@@ -992,6 +996,8 @@ function handleIncomingMessage(msg) {
         state.selectedTopic = msg.topic || state.selectedTopic;
         state.wordGoal = msg.wordGoal || state.wordGoal;
         state.durationMin = msg.durationMin || state.durationMin;
+        state.writingMode = msg.writingMode || state.writingMode;
+        state.microWords = msg.microWords || state.microWords;
         state.maxPlayers = msg.maxPlayers || state.maxPlayers;
         if (msg.endTime) state.endTime = msg.endTime;
         if (Array.isArray(msg.players) && msg.players.length > 0) {
@@ -1003,6 +1009,9 @@ function handleIncomingMessage(msg) {
         }
         document.getElementById("setting-max-players").value = String(state.maxPlayers);
         document.getElementById("setting-word-goal").value = String(state.wordGoal);
+        document.getElementById("setting-writing-mode").value = state.writingMode;
+        document.getElementById("setting-micro-words").value = String(state.microWords);
+        applyWritingModeUI();
         document.getElementById("setting-duration").value = String(state.durationMin);
         saveRoomSession();
         if (msg.matchStarted && !state.matchStarted) {
@@ -1020,6 +1029,8 @@ function handleIncomingMessage(msg) {
       state.selectedTopic = msg.topic || state.selectedTopic;
       state.wordGoal = msg.wordGoal || state.wordGoal;
       state.durationMin = msg.durationMin || state.durationMin;
+      state.writingMode = msg.writingMode || state.writingMode;
+      state.microWords = msg.microWords || state.microWords;
       state.endTime = msg.endTime || (Date.now() + state.durationMin * 60 * 1000);
       if (Array.isArray(msg.players)) state.players = msg.players;
       launchArena(false);
@@ -1068,11 +1079,14 @@ function enterRoomUI() {
   const isGuest = state.mode === "guest";
   const closeRoomBtn = document.getElementById("close-room-btn");
   if (closeRoomBtn) closeRoomBtn.hidden = isGuest;
+  document.getElementById("setting-writing-mode").disabled = isGuest;
+  document.getElementById("setting-micro-words").disabled = isGuest;
   document.getElementById("setting-max-players").disabled = isGuest;
   document.getElementById("setting-word-goal").disabled = isGuest;
   document.getElementById("setting-duration").disabled = isGuest;
   document.getElementById("custom-topic-input").disabled = isGuest;
   document.getElementById("apply-custom-topic-btn").disabled = isGuest;
+  applyWritingModeUI();
   document.getElementById("topic-sync-hint").textContent = isGuest
     ? "میزبان در حال انتخاب موضوع و تنظیمات مسابقه است..."
     : "انتخاب موضوع به‌صورت زنده برای همه اعضای اتاق نمایش داده می‌شود";
@@ -1154,6 +1168,87 @@ document.getElementById("setting-max-players").addEventListener("change", (e) =>
   updatePlayersUI();
   syncRoomSettings();
 });
+
+const STANDARD_DURATIONS = [
+  { val: 10, label: "۱۰ دقیقه" },
+  { val: 15, label: "۱۵ دقیقه" },
+  { val: 30, label: "۳۰ دقیقه" },
+  { val: 45, label: "۴۵ دقیقه" },
+  { val: 60, label: "۱ ساعت" },
+  { val: 240, label: "۴ ساعت" },
+  { val: 360, label: "۶ ساعت" },
+  { val: 720, label: "۱۲ ساعت" },
+  { val: 1440, label: "۱ روز" },
+  { val: 4320, label: "۳ روز" },
+  { val: 10080, label: "۷ روز" },
+  { val: 21600, label: "۱۵ روز" }
+];
+
+const MICRO_DURATIONS = [
+  { val: 10, label: "۱۰ دقیقه" },
+  { val: 20, label: "۲۰ دقیقه" },
+  { val: 30, label: "۳۰ دقیقه" }
+];
+
+function applyWritingModeUI() {
+  const mode = state.writingMode || "story";
+  const microField = document.getElementById("field-micro-words");
+  const wordGoalField = document.getElementById("field-word-goal");
+  const durationSelect = document.getElementById("setting-duration");
+  if (microField) microField.hidden = mode !== "micro";
+  if (wordGoalField) wordGoalField.hidden = mode === "micro";
+
+  if (durationSelect) {
+    const opts = mode === "micro" ? MICRO_DURATIONS : STANDARD_DURATIONS;
+    durationSelect.innerHTML = opts.map((o) => `<option value="${o.val}">${o.label}</option>`).join("");
+    if (opts.some((o) => o.val === state.durationMin)) {
+      durationSelect.value = String(state.durationMin);
+    } else {
+      state.durationMin = opts[0].val;
+      durationSelect.value = String(state.durationMin);
+    }
+  }
+
+  if (mode === "micro") {
+    state.wordGoal = state.microWords || 6;
+  } else {
+    const wg = document.getElementById("setting-word-goal");
+    if (wg) state.wordGoal = Number(wg.value) || 500;
+  }
+}
+
+document.getElementById("setting-writing-mode")?.addEventListener("change", (e) => {
+  state.writingMode = e.target.value;
+  applyWritingModeUI();
+  syncRoomSettings();
+});
+
+document.getElementById("setting-micro-words")?.addEventListener("change", (e) => {
+  state.microWords = Number(e.target.value) || 6;
+  if (state.writingMode === "micro") state.wordGoal = state.microWords;
+  syncRoomSettings();
+});
+
+const SCIENTIFIC_TEMPLATE = `## چکیده
+خلاصه کوتاه پژوهش، هدف و یافته اصلی...
+
+**کلیدواژه‌ها:** کلیدواژه ۱، کلیدواژه ۲، کلیدواژه ۳
+
+## ۱. مقدمه
+بیان مسئله، اهمیت موضوع و مرور مختصر پیشینه [1].
+
+## ۲. روش تحقیق
+توضیح روش بررسی، داده‌ها و ابزارهای مورد استفاده.
+
+## ۳. یافته‌ها و تحلیل
+ارائه نتایج به‌همراه جدول یا فرمول در صورت نیاز:
+$E = mc^2$
+
+## ۴. بحث و نتیجه‌گیری
+جمع‌بندی نهایی و پیشنهاد برای پژوهش‌های آینده.
+
+## منابع
+[1] نام نویسنده (سال). عنوان اثر. ناشر.`;
 
 document.getElementById("apply-custom-topic-btn").addEventListener("click", () => {
   const input = document.getElementById("custom-topic-input");
@@ -1577,6 +1672,8 @@ document.getElementById("start-match-btn").addEventListener("click", () => {
       topic: state.selectedTopic,
       wordGoal: state.wordGoal,
       durationMin: state.durationMin,
+      writingMode: state.writingMode,
+      microWords: state.microWords,
       endTime: state.endTime,
       players: state.players
     });
@@ -1602,7 +1699,11 @@ function launchArena(isResume = false) {
     state.twistCooldownUntil = 0;
     if (state.twistCooldownTimer) { clearInterval(state.twistCooldownTimer); state.twistCooldownTimer = null; }
     state.bookTitle = state.selectedTopic;
-    state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
+    const initialContent = state.writingMode === "scientific" ? SCIENTIFIC_TEMPLATE : "";
+    const initialTitle = state.writingMode === "scientific"
+      ? "مقاله علمی"
+      : (state.writingMode === "micro" ? `داستان ${state.microWords} کلمه‌ای` : "فصل اول");
+    state.chapters = [{ id: 1, title: initialTitle, content: initialContent }];
     state.activeChapterId = 1;
     state.players.forEach((p) => { p.words = 0; p.isTyping = false; });
   } else {
@@ -1610,6 +1711,9 @@ function launchArena(isResume = false) {
     state.notified90Pct = pctNow >= 90;
     state.notified100Pct = pctNow >= 100;
   }
+  if (state.writingMode === "micro") state.wordGoal = state.microWords || 6;
+  const acadBar = document.getElementById("academic-toolbar");
+  if (acadBar) acadBar.hidden = state.writingMode !== "scientific";
   updateTwistButton();
 
   saveRoomSession();
@@ -1786,7 +1890,27 @@ function updateEditorStats() {
   document.getElementById("stat-paras").textContent = String(paras);
   document.getElementById("stat-readtime").textContent = state.myWords === 0 ? "0" : String(readMin);
 
-  if (state.matchStarted && state.wordGoal > 0) {
+  const microBar = document.getElementById("micro-limit-bar");
+  if (microBar) {
+    if (state.writingMode === "micro") {
+      const limit = state.microWords || 6;
+      microBar.hidden = false;
+      microBar.classList.remove("ok", "over");
+      if (state.myWords > limit) {
+        microBar.classList.add("over");
+        microBar.textContent = `⚠️ از سقف ${limit} کلمه رد شدی! (${state.myWords} / ${limit} کلمه) — ${state.myWords - limit} کلمه کم کن.`;
+      } else if (state.myWords === limit) {
+        microBar.classList.add("ok");
+        microBar.textContent = `✅ دقیقاً ${limit} کلمه نوشتی! عالیه!`;
+      } else {
+        microBar.textContent = `⚡ چالش داستان کلمه‌ای: ${state.myWords} / ${limit} کلمه (${limit - state.myWords} کلمه دیگر بنویس)`;
+      }
+    } else {
+      microBar.hidden = true;
+    }
+  }
+
+  if (state.matchStarted && state.wordGoal > 0 && state.writingMode !== "micro") {
     const remaining = state.wordGoal - state.myWords;
     const pct = (state.myWords / state.wordGoal) * 100;
     if (pct >= 100 && !state.notified100Pct) {
@@ -1914,6 +2038,30 @@ document.querySelectorAll("[data-format]").forEach((btn) => {
     }
 
     editorEl.setRangeText(replacement, start, end, "end");
+    editorEl.focus();
+    editorEl.dispatchEvent(new Event("input"));
+  });
+});
+
+// Scientific Paper Extra Toolbar
+document.querySelectorAll("[data-acad]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const kind = btn.dataset.acad;
+    const start = editorEl.selectionStart;
+    const end = editorEl.selectionEnd;
+    const selected = editorEl.value.slice(start, end);
+    let snippet = "";
+    switch (kind) {
+      case "abstract": snippet = `\n## چکیده\n${selected || "خلاصه پژوهش را اینجا بنویس..."}\n`; break;
+      case "keywords": snippet = `\n**کلیدواژه‌ها:** ${selected || "واژه ۱، واژه ۲، واژه ۳"}\n`; break;
+      case "citation": snippet = `[${selected || "1"}]`; break;
+      case "formula": snippet = `$${selected || "x^2 + y^2 = z^2"}$`; break;
+      case "table": snippet = `\n| شاخص | مقدار گروه ۱ | مقدار گروه ۲ |\n| --- | --- | --- |\n| مورد اول | ۱۰ | ۲۰ |\n| مورد دوم | ۱۵ | ۲۵ |\n`; break;
+      case "footnote": snippet = `[^${selected || "1"}]`; break;
+      case "reference": snippet = `\n[1] نام نویسنده (سال). *عنوان مقاله یا کتاب*. ناشر.\n`; break;
+      case "template": snippet = `\n${SCIENTIFIC_TEMPLATE}\n`; break;
+    }
+    editorEl.setRangeText(snippet, start, end, "end");
     editorEl.focus();
     editorEl.dispatchEvent(new Event("input"));
   });

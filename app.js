@@ -17,6 +17,7 @@ const state = {
   wordGoal: 500,
   durationMin: 15,
   matchStarted: false,
+  endTime: null,
   remainingSec: 15 * 60,
   timerId: null,
   bookTitle: "",
@@ -112,6 +113,172 @@ function peerIdForRoom(code) {
   return `hamketab-v1-${code.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
 }
 
+function getRoomUrl(code) {
+  return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(code)}`;
+}
+
+function setUrlRoomParam(code) {
+  try {
+    const url = code ? getRoomUrl(code) : window.location.pathname;
+    window.history.replaceState({}, "", url);
+  } catch {}
+}
+
+function roomStorageKey(code) {
+  return `hamketab_room_${code.toUpperCase()}`;
+}
+
+function saveRoomSession() {
+  if (!state.roomCode || state.mode === "demo") return;
+  try {
+    const snapshot = {
+      mode: state.mode,
+      roomCode: state.roomCode,
+      myName: state.myName,
+      oppName: state.oppName,
+      selectedTopic: state.selectedTopic,
+      wordGoal: state.wordGoal,
+      durationMin: state.durationMin,
+      matchStarted: state.matchStarted,
+      endTime: state.endTime,
+      bookTitle: state.bookTitle,
+      chapters: state.chapters,
+      activeChapterId: state.activeChapterId,
+      oppWords: state.oppWords,
+      updatedAt: Date.now()
+    };
+    localStorage.setItem(roomStorageKey(state.roomCode), JSON.stringify(snapshot));
+    localStorage.setItem("hamketab_last_room", state.roomCode);
+  } catch {}
+}
+
+function loadRoomSession(code) {
+  try {
+    const raw = localStorage.getItem(roomStorageKey(code));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderResumeBanner() {
+  const banner = document.getElementById("resume-banner");
+  const info = document.getElementById("resume-banner-info");
+  const lastCode = localStorage.getItem("hamketab_last_room");
+  const saved = lastCode ? loadRoomSession(lastCode) : null;
+  if (!saved) {
+    banner.hidden = true;
+    return;
+  }
+  const words = (saved.chapters || []).reduce((s, c) => s + countWords(c.content || ""), 0);
+  info.textContent = `اتاق ${saved.roomCode} • موضوع: «${saved.selectedTopic}» • ${words} کلمه نوشته‌شده`;
+  banner.hidden = false;
+}
+
+function connectAsHost() {
+  setupBroadcastChannel(state.roomCode);
+  if (typeof Peer === "undefined") return;
+
+  setConnectionPill("در حال اتصال اتاق...");
+  peer = new Peer(peerIdForRoom(state.roomCode));
+
+  peer.on("open", () => {
+    setConnectionPill(`اتاق ${state.roomCode} آنلاین`);
+  });
+
+  peer.on("connection", (incomingConn) => {
+    conn = incomingConn;
+    conn.on("data", handleIncomingMessage);
+    conn.on("open", () => {
+      sendPeerMessage({
+        type: "room_sync",
+        hostName: state.myName,
+        topic: state.selectedTopic,
+        wordGoal: state.wordGoal,
+        durationMin: state.durationMin,
+        matchStarted: state.matchStarted,
+        endTime: state.endTime,
+        wordCount: state.myWords
+      });
+    });
+    conn.on("close", () => {
+      state.oppConnected = false;
+      updatePlayersUI();
+      showToast("اتصال رقیب قطع شد (با لینک اتاق می‌تواند برگردد).");
+    });
+  });
+
+  peer.on("error", () => {
+    setConnectionPill(`اتاق ${state.roomCode} (حالت محلی)`);
+  });
+}
+
+function connectAsGuest() {
+  setupBroadcastChannel(state.roomCode);
+  sendPeerMessage({ type: "guest_hello", guestName: state.myName, wordCount: state.myWords });
+  if (typeof Peer === "undefined") return;
+
+  setConnectionPill("در حال اتصال به اتاق...");
+  peer = new Peer();
+
+  peer.on("open", () => {
+    conn = peer.connect(peerIdForRoom(state.roomCode), { reliable: true });
+    conn.on("open", () => {
+      setConnectionPill(`متصل به ${state.roomCode}`);
+      sendPeerMessage({ type: "guest_hello", guestName: state.myName, wordCount: state.myWords });
+    });
+    conn.on("data", handleIncomingMessage);
+    conn.on("close", () => {
+      state.oppConnected = false;
+      updatePlayersUI();
+      showToast("اتصال با میزبان قطع شد (با لینک اتاق می‌توانید ادامه دهید).");
+    });
+  });
+
+  peer.on("error", () => {
+    setConnectionPill(`اتاق ${state.roomCode} (در انتظار میزبان)`);
+  });
+}
+
+function resumeSavedRoom(code) {
+  const saved = loadRoomSession(code);
+  if (!saved) return false;
+
+  cleanupNetwork();
+  state.mode = saved.mode;
+  state.roomCode = saved.roomCode;
+  state.myName = saved.myName;
+  state.oppName = saved.oppName || "";
+  state.oppConnected = false;
+  state.selectedTopic = saved.selectedTopic || TOPICS[0].title;
+  state.wordGoal = saved.wordGoal || 500;
+  state.durationMin = saved.durationMin || 15;
+  state.matchStarted = Boolean(saved.matchStarted);
+  state.endTime = saved.endTime || null;
+  state.bookTitle = saved.bookTitle || state.selectedTopic;
+  state.chapters = Array.isArray(saved.chapters) && saved.chapters.length > 0
+    ? saved.chapters
+    : [{ id: 1, title: "فصل اول", content: "" }];
+  state.activeChapterId = saved.activeChapterId || state.chapters[0].id;
+  state.oppWords = saved.oppWords || 0;
+  state.myWords = getTotalWords();
+
+  setUrlRoomParam(state.roomCode);
+  if (state.mode === "host") connectAsHost();
+  else connectAsGuest();
+
+  if (state.matchStarted) {
+    launchArena(true);
+    showToast(`به اتاق ${state.roomCode} برگشتی! متنت بازیابی شد.`);
+  } else {
+    enterRoomUI();
+    document.getElementById("setting-word-goal").value = String(state.wordGoal);
+    document.getElementById("setting-duration").value = String(state.durationMin);
+    showToast(`به اتاق ${state.roomCode} برگشتی!`);
+  }
+  return true;
+}
+
 // Send message over PeerJS and/or BroadcastChannel
 function sendPeerMessage(payload) {
   const msg = { ...payload, sender: state.mode, ts: Date.now() };
@@ -155,42 +322,17 @@ document.getElementById("create-room-form").addEventListener("submit", (e) => {
   state.oppConnected = false;
   state.roomCode = generateRoomCode();
   state.matchStarted = false;
+  state.endTime = null;
+  state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
+  state.activeChapterId = 1;
+  state.myWords = 0;
+  state.oppWords = 0;
 
+  setUrlRoomParam(state.roomCode);
+  saveRoomSession();
   enterRoomUI();
-  setupBroadcastChannel(state.roomCode);
-
-  if (typeof Peer !== "undefined") {
-    setConnectionPill("در حال ساخت اتاق...");
-    peer = new Peer(peerIdForRoom(state.roomCode));
-
-    peer.on("open", () => {
-      setConnectionPill(`اتاق ${state.roomCode} آنلاین`);
-      showToast("اتاق ساخته شد! کد یا لینک را برای رقیبت بفرست.");
-    });
-
-    peer.on("connection", (incomingConn) => {
-      conn = incomingConn;
-      conn.on("data", handleIncomingMessage);
-      conn.on("open", () => {
-        sendPeerMessage({
-          type: "room_sync",
-          hostName: state.myName,
-          topic: state.selectedTopic,
-          wordGoal: state.wordGoal,
-          durationMin: state.durationMin
-        });
-      });
-      conn.on("close", () => {
-        state.oppConnected = false;
-        updatePlayersUI();
-        showToast("اتصال رقیب قطع شد.");
-      });
-    });
-
-    peer.on("error", () => {
-      setConnectionPill(`اتاق ${state.roomCode} (حالت محلی)`);
-    });
-  }
+  connectAsHost();
+  showToast("اتاق ساخته شد! لینک اتاق را کپی کن تا بعداً هم بتوانی برگردی.");
 });
 
 // Join Room (Guest)
@@ -200,6 +342,13 @@ document.getElementById("join-room-form").addEventListener("submit", (e) => {
   const code = normalizeCode(document.getElementById("join-code").value);
   if (!name || !code) return;
 
+  // If this user was already in this room, restore their saved session
+  const existing = loadRoomSession(code);
+  if (existing && existing.myName === name) {
+    resumeSavedRoom(code);
+    return;
+  }
+
   cleanupNetwork();
   state.mode = "guest";
   state.myName = name;
@@ -207,34 +356,16 @@ document.getElementById("join-room-form").addEventListener("submit", (e) => {
   state.oppName = "در حال اتصال به میزبان...";
   state.oppConnected = false;
   state.matchStarted = false;
+  state.endTime = null;
+  state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
+  state.activeChapterId = 1;
+  state.myWords = 0;
+  state.oppWords = 0;
 
+  setUrlRoomParam(state.roomCode);
+  saveRoomSession();
   enterRoomUI();
-  setupBroadcastChannel(state.roomCode);
-  sendPeerMessage({ type: "guest_hello", guestName: state.myName });
-
-  if (typeof Peer !== "undefined") {
-    setConnectionPill("در حال اتصال به اتاق...");
-    peer = new Peer();
-
-    peer.on("open", () => {
-      conn = peer.connect(peerIdForRoom(state.roomCode), { reliable: true });
-      conn.on("open", () => {
-        setConnectionPill(`متصل به ${state.roomCode}`);
-        sendPeerMessage({ type: "guest_hello", guestName: state.myName });
-      });
-      conn.on("data", handleIncomingMessage);
-      conn.on("close", () => {
-        state.oppConnected = false;
-        updatePlayersUI();
-        showToast("اتصال با میزبان قطع شد.");
-      });
-    });
-
-    peer.on("error", () => {
-      showToast("اتاق پیدا نشد یا میزبان آنلاین نیست. کد اتاق را بررسی کن.");
-      setConnectionPill("خطای اتصال");
-    });
-  }
+  connectAsGuest();
 });
 
 // Demo Mode (Practice vs Simulated Opponent)
@@ -259,14 +390,20 @@ function handleIncomingMessage(msg) {
       if (state.mode === "host") {
         state.oppName = msg.guestName || "رقیب";
         state.oppConnected = true;
+        if (typeof msg.wordCount === "number") state.oppWords = msg.wordCount;
+        saveRoomSession();
         updatePlayersUI();
-        showToast(`${state.oppName} وارد اتاق شد!`);
+        if (state.matchStarted) updateOpponentUI();
+        showToast(`${state.oppName} به اتاق وصل شد!`);
         sendPeerMessage({
           type: "room_sync",
           hostName: state.myName,
           topic: state.selectedTopic,
           wordGoal: state.wordGoal,
-          durationMin: state.durationMin
+          durationMin: state.durationMin,
+          matchStarted: state.matchStarted,
+          endTime: state.endTime,
+          wordCount: state.myWords
         });
       }
       break;
@@ -278,10 +415,19 @@ function handleIncomingMessage(msg) {
         state.selectedTopic = msg.topic || state.selectedTopic;
         state.wordGoal = msg.wordGoal || state.wordGoal;
         state.durationMin = msg.durationMin || state.durationMin;
+        if (typeof msg.wordCount === "number") state.oppWords = msg.wordCount;
+        if (msg.endTime) state.endTime = msg.endTime;
         document.getElementById("setting-word-goal").value = String(state.wordGoal);
         document.getElementById("setting-duration").value = String(state.durationMin);
-        renderTopics();
-        updatePlayersUI();
+        saveRoomSession();
+        if (msg.matchStarted && !state.matchStarted) {
+          launchArena(true);
+        } else if (state.matchStarted) {
+          updateOpponentUI();
+        } else {
+          renderTopics();
+          updatePlayersUI();
+        }
       }
       break;
 
@@ -289,7 +435,8 @@ function handleIncomingMessage(msg) {
       state.selectedTopic = msg.topic || state.selectedTopic;
       state.wordGoal = msg.wordGoal || state.wordGoal;
       state.durationMin = msg.durationMin || state.durationMin;
-      launchArena();
+      state.endTime = msg.endTime || (Date.now() + state.durationMin * 60 * 1000);
+      launchArena(false);
       break;
 
     case "status_update":
@@ -381,13 +528,16 @@ function renderTopics() {
 }
 
 function syncRoomSettings() {
+  saveRoomSession();
   if (state.mode !== "host") return;
   sendPeerMessage({
     type: "room_sync",
     hostName: state.myName,
     topic: state.selectedTopic,
     wordGoal: state.wordGoal,
-    durationMin: state.durationMin
+    durationMin: state.durationMin,
+    matchStarted: state.matchStarted,
+    endTime: state.endTime
   });
 }
 
@@ -420,45 +570,70 @@ document.getElementById("copy-code-btn").addEventListener("click", async () => {
   }
 });
 
-document.getElementById("copy-link-btn").addEventListener("click", async () => {
-  const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(state.roomCode)}`;
+async function copyRoomLink(code = state.roomCode) {
+  if (!code) return;
+  const url = getRoomUrl(code);
   try {
     await navigator.clipboard.writeText(url);
-    showToast("لینک دعوت کپی شد! برای دوستت بفرست.");
+    showToast("لینک اتاق کپی شد! هم برای دعوت رقیب و هم برای بازگشت بعدی کاربرد دارد.");
   } catch {
-    showToast("لینک آماده است.");
+    showToast(url);
   }
+}
+
+document.getElementById("copy-link-btn").addEventListener("click", () => copyRoomLink());
+document.getElementById("arena-copy-link-btn").addEventListener("click", () => copyRoomLink());
+
+document.getElementById("resume-last-btn").addEventListener("click", () => {
+  const lastCode = localStorage.getItem("hamketab_last_room");
+  if (lastCode) resumeSavedRoom(lastCode);
+});
+
+document.getElementById("copy-last-link-btn").addEventListener("click", () => {
+  const lastCode = localStorage.getItem("hamketab_last_room");
+  if (lastCode) copyRoomLink(lastCode);
 });
 
 document.getElementById("leave-room-btn").addEventListener("click", () => {
   cleanupNetwork();
   setConnectionPill("", false);
+  setUrlRoomParam("");
+  renderResumeBanner();
   showView("lobby");
 });
 
 document.getElementById("start-match-btn").addEventListener("click", () => {
+  state.endTime = Date.now() + state.durationMin * 60 * 1000;
   if (state.mode === "host") {
     sendPeerMessage({
       type: "start_match",
       topic: state.selectedTopic,
       wordGoal: state.wordGoal,
-      durationMin: state.durationMin
+      durationMin: state.durationMin,
+      endTime: state.endTime
     });
   }
-  launchArena();
+  launchArena(false);
 });
 
 // Launch Writing Arena
-function launchArena() {
+function launchArena(isResume = false) {
   state.matchStarted = true;
-  state.remainingSec = state.durationMin * 60;
-  state.myWords = 0;
-  state.oppWords = 0;
-  state.oppTyping = false;
-  state.bookTitle = state.selectedTopic;
-  state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
-  state.activeChapterId = 1;
+  if (!state.endTime) {
+    state.endTime = Date.now() + state.durationMin * 60 * 1000;
+  }
+  state.remainingSec = Math.max(0, Math.floor((state.endTime - Date.now()) / 1000));
 
+  if (!isResume) {
+    state.myWords = 0;
+    state.oppWords = 0;
+    state.oppTyping = false;
+    state.bookTitle = state.selectedTopic;
+    state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
+    state.activeChapterId = 1;
+  }
+
+  saveRoomSession();
   showView("arena");
   document.getElementById("arena-topic-title").textContent = state.selectedTopic;
   document.getElementById("opp-name-display").textContent = state.oppName || "رقیب";
@@ -480,7 +655,11 @@ function startCountdown() {
   clearInterval(state.timerId);
   renderTimer();
   state.timerId = setInterval(() => {
-    state.remainingSec = Math.max(0, state.remainingSec - 1);
+    if (state.endTime) {
+      state.remainingSec = Math.max(0, Math.floor((state.endTime - Date.now()) / 1000));
+    } else {
+      state.remainingSec = Math.max(0, state.remainingSec - 1);
+    }
     renderTimer();
     if (state.remainingSec === 0) {
       clearInterval(state.timerId);
@@ -646,6 +825,7 @@ function updateOpponentUI() {
 
 function saveDraftLocally() {
   try {
+    saveRoomSession();
     localStorage.setItem(
       "hamketab_last_draft",
       JSON.stringify({
@@ -756,25 +936,36 @@ document.getElementById("modal-home-btn").addEventListener("click", () => {
   document.body.classList.remove("focus-mode");
   cleanupNetwork();
   setConnectionPill("", false);
+  setUrlRoomParam("");
+  renderResumeBanner();
   showView("lobby");
 });
 
 document.getElementById("brand-home").addEventListener("click", (e) => {
   e.preventDefault();
-  if (state.matchStarted && !confirm("از مسابقه خارج شوی؟")) return;
+  if (state.matchStarted && !confirm("از صفحه مسابقه خارج شوی؟ (می‌توانی بعداً با لینک اتاق برگردی)")) return;
   document.body.classList.remove("focus-mode");
   cleanupNetwork();
   setConnectionPill("", false);
+  setUrlRoomParam("");
+  renderResumeBanner();
   showView("lobby");
 });
 
-// Auto-fill room code from URL (?room=HK-XXXX)
+// Auto-resume saved room OR pre-fill invite link (?room=HK-XXXX)
 (function checkInviteLink() {
+  renderResumeBanner();
   const params = new URLSearchParams(window.location.search);
-  const room = params.get("room");
-  if (room) {
-    document.getElementById("join-code").value = room;
-    document.getElementById("guest-name").focus();
-    showToast(`کد اتاق ${room} آماده است — نامت را بنویس و وارد شو!`);
+  const rawRoom = params.get("room");
+  if (!rawRoom) return;
+
+  const code = normalizeCode(rawRoom);
+  if (loadRoomSession(code)) {
+    resumeSavedRoom(code);
+    return;
   }
+
+  document.getElementById("join-code").value = code;
+  document.getElementById("guest-name").focus();
+  showToast(`کد اتاق ${code} آماده است — نامت را بنویس و وارد شو!`);
 })();

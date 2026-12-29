@@ -30,6 +30,10 @@
 
       <div class="header-actions">
         <span id="connection-pill" class="status-pill" hidden>آماده اتصال</span>
+        <button type="button" id="profile-nav-btn" class="btn btn-outline btn-sm profile-nav-btn">
+          <span id="nav-avatar">✍️</span>
+          <span id="nav-profile-name">ساخت پروفایل</span>
+        </button>
         <button type="button" id="theme-toggle" class="icon-btn" aria-label="تغییر تم روشن و تاریک" title="تغییر تم">
           <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
             <circle cx="12" cy="12" r="4"/>
@@ -57,12 +61,12 @@
 
         <div id="resume-banner" class="resume-banner" hidden>
           <div>
-            <strong>مسابقه ذخیره‌شده داری!</strong>
+            <strong>مسابقه ناتمام داری!</strong>
             <span id="resume-banner-info"></span>
           </div>
           <div class="resume-banner-actions">
-            <button type="button" id="resume-last-btn" class="btn btn-primary btn-sm">بازگشت به اتاق</button>
-            <button type="button" id="copy-last-link-btn" class="btn btn-outline btn-sm">کپی لینک اتاق</button>
+            <button type="button" id="resume-last-btn" class="btn btn-primary btn-sm">ادامه نوشتن</button>
+            <button type="button" id="open-history-btn" class="btn btn-outline btn-sm">همه تاریخچه‌ها</button>
           </div>
         </div>
 
@@ -314,6 +318,86 @@
         </div>
       </div>
     </section>
+    <!-- VIEW 4: PROFILE, ACHIEVEMENTS & HISTORY -->
+    <section id="view-profile" class="view" hidden>
+      <div class="container">
+        <div class="room-top">
+          <div>
+            <span class="eyebrow">پروفایل نویسنده</span>
+            <h2>حساب نویسندگی، اچیومنت‌ها و تاریخچه کتاب‌ها</h2>
+          </div>
+          <button type="button" id="profile-back-btn" class="btn btn-outline">بازگشت به صفحه اصلی</button>
+        </div>
+
+        <div class="profile-grid">
+          <!-- Profile Identity Card -->
+          <div class="card">
+            <div class="profile-card-head">
+              <div class="profile-avatar-lg" id="profile-avatar-preview">✍️</div>
+              <div>
+                <h3 id="profile-display-name">نویسنده مهمان</h3>
+                <span class="rank-pill" id="profile-rank">نویسنده تازه‌کار</span>
+              </div>
+            </div>
+
+            <form id="profile-form" class="stack-form">
+              <div class="field">
+                <span>انتخاب آواتار</span>
+                <div class="avatar-picker" id="avatar-picker"></div>
+              </div>
+              <label class="field">
+                <span>نام نویسنده</span>
+                <input type="text" id="profile-name-input" placeholder="مثلاً: پارسا" required maxlength="24">
+              </label>
+              <label class="field">
+                <span>معرفی کوتاه (بیو)</span>
+                <input type="text" id="profile-bio-input" placeholder="عاشق داستان‌های معمایی و علمی‌تخیلی..." maxlength="80">
+              </label>
+              <button type="submit" class="btn btn-primary">ذخیره پروفایل</button>
+            </form>
+          </div>
+
+          <!-- Stats & Achievements -->
+          <div class="profile-right-col">
+            <div class="stats-grid">
+              <div class="stat-tile">
+                <strong id="pstat-words">0</strong>
+                <span>کل کلمات</span>
+              </div>
+              <div class="stat-tile">
+                <strong id="pstat-matches">0</strong>
+                <span>مسابقات</span>
+              </div>
+              <div class="stat-tile">
+                <strong id="pstat-wins">0</strong>
+                <span>پیروزی‌ها</span>
+              </div>
+              <div class="stat-tile">
+                <strong id="pstat-achievements">0/8</strong>
+                <span>اچیومنت‌ها</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="section-title-row">
+                <h3>اچیومنت‌ها و نشان‌ها</h3>
+                <span class="hint">با نوشتن بیشتر، نشان‌های جدید باز می‌شوند</span>
+              </div>
+              <div id="achievements-grid" class="achievements-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="card history-section">
+          <div class="section-title-row">
+            <h3>تاریخچه اتاق‌ها و کتاب‌های من</h3>
+            <span class="hint">هر اتاقی که بسازی یا وارد شوی اینجا ذخیره می‌شود</span>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Match Finish Modal -->
@@ -352,11 +436,7 @@
       <p id="confirm-message" class="result-subtitle"></p>
 
       <div id="confirm-link-box" class="confirm-link-box" hidden>
-        <p class="confirm-link-hint">برای بازگشت دوباره به این اتاق و ادامه نوشتن، حتماً لینک اتاق را کپی و ذخیره کن:</p>
-        <div class="confirm-link-row">
-          <input type="text" id="confirm-room-url" readonly dir="ltr">
-          <button type="button" id="confirm-copy-link-btn" class="btn btn-outline btn-sm">کپی لینک</button>
-        </div>
+        <p class="confirm-link-hint">این اتاق و متن کتابت به‌صورت خودکار در <strong>تاریخچه پروفایل</strong> ذخیره می‌شود و هر وقت بخواهی می‌توانی از آنجا ادامه‌اش بدهی.</p>
       </div>
 
       <div class="modal-actions">

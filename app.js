@@ -852,6 +852,11 @@ function handleIncomingMessage(msg) {
       leaveToLobby();
       break;
 
+    case "room_closed":
+      showToast(currentLang === "en" ? "The host closed this room." : "میزبان این اتاق را به‌صورت کامل بست.");
+      leaveToLobby();
+      break;
+
     case "guest_hello":
       if (state.mode === "host") {
         const pid = msg.playerId || makePlayerId();
@@ -956,6 +961,8 @@ function enterRoomUI() {
   updatePlayersUI();
 
   const isGuest = state.mode === "guest";
+  const closeRoomBtn = document.getElementById("close-room-btn");
+  if (closeRoomBtn) closeRoomBtn.hidden = isGuest;
   document.getElementById("setting-max-players").disabled = isGuest;
   document.getElementById("setting-word-goal").disabled = isGuest;
   document.getElementById("setting-duration").disabled = isGuest;
@@ -1422,6 +1429,38 @@ document.getElementById("leave-room-btn").addEventListener("click", () => {
     okLabel: "بله، خارج می‌شوم",
     showRoomLink: true,
     onConfirm: leaveToLobby
+  });
+});
+
+document.getElementById("close-room-btn").addEventListener("click", () => {
+  if (state.mode === "demo") {
+    leaveToLobby();
+    return;
+  }
+  openConfirmModal({
+    title: currentLang === "en" ? "Close Room Permanently" : "بستن کامل اتاق",
+    message: currentLang === "en"
+      ? "This will close the room for all participants and remove it from your history. Are you sure?"
+      : "با بستن کامل اتاق، اتاق برای همه اعضا بسته می‌شود و از تاریخچه تو نیز حذف خواهد شد. آیا مطمئنی؟",
+    okLabel: currentLang === "en" ? "Yes, Close Room" : "بله، اتاق را ببند",
+    showRoomLink: false,
+    onConfirm: () => {
+      const code = state.roomCode;
+      sendPeerMessage({ type: "room_closed", roomCode: code });
+      if (code) {
+        const filtered = loadHistory().filter((h) => h.roomCode !== code);
+        saveHistory(filtered);
+        if (remoteAuth.enabled && remoteAuth.user) {
+          apiRequest("delete_room", { roomCode: code }).catch(() => {});
+        }
+        try { localStorage.removeItem(roomStorageKey(code)); } catch {}
+        if (localStorage.getItem(userKey("last_room")) === code) {
+          localStorage.setItem(userKey("last_room"), filtered[0]?.roomCode || "");
+        }
+      }
+      showToast(currentLang === "en" ? "Room closed permanently." : "اتاق به‌صورت کامل بسته شد.");
+      leaveToLobby();
+    }
   });
 });
 
@@ -1931,3 +1970,145 @@ window.addEventListener("beforeunload", (e) => {
   document.getElementById("guest-name").focus();
   showToast(`کد اتاق ${code} آماده است — نامت را بنویس و وارد شو!`);
 })();
+
+// =========================================
+// Bilingual Support (Persian FA / English EN)
+// =========================================
+let currentLang = localStorage.getItem("hamghalam_lang") === "en" ? "en" : "fa";
+
+const I18N = {
+  fa: {
+    title: "هم‌قلم | Hamghalam — مسابقه گروهی نوشتن کتاب",
+    nav_login: "ورود",
+    nav_signup: "ثبت‌نام",
+    nav_logout: "خروج",
+    hero_eyebrow: "مسابقه زنده ۲ تا ۴ نفره نویسندگی",
+    hero_title: 'چند نویسنده، یک موضوع، <span class="accent">یک مسابقه کتاب‌نویسی</span>',
+    hero_desc: "اتاق ۲، ۳ یا ۴ نفره بساز، موضوع کتاب را انتخاب کن و در ویرایشگر اختصاصی بنویس؛ در طول مسابقه لحظه‌به‌لحظه ببین کدام رقیب در حال نوشتن است و هرکس چند کلمه نوشته!",
+    host_badge: "میزبان",
+    create_title: "ساخت اتاق جدید",
+    create_desc: "یک اتاق اختصاصی بساز و کد یا لینک آن را برای دوستت بفرست تا وارد مسابقه شود.",
+    guest_badge: "مهمان",
+    join_title: "ورود به اتاق رقیب",
+    join_desc: "کد اتاقی که دوستت فرستاده را وارد کن و مستقیم وارد لابی انتخاب موضوع شو.",
+    writer_name_label: "نام نویسنده (شما)",
+    room_code_label: "کد اتاق",
+    create_btn: "ساخت اتاق مسابقه",
+    join_btn: "ورود به اتاق",
+    demo_prompt: "می‌خواهی الان تنهایی محیط مسابقه را امتحان کنی؟",
+    demo_btn: "شروع مسابقه آزمایشی با رقیب شبیه‌سازی‌شده",
+    leave_room: "خروج از اتاق",
+    close_room: "بستن کامل اتاق",
+    ph_name: "نام مورد نظر خود را وارد کنید",
+    ph_code: "مثلاً: HQ-4829",
+    ph_identifier: "نام کاربری یا ایمیل خود را وارد کنید",
+    ph_login_pass: "رمز عبور خود را وارد کنید",
+    ph_signup_pass: "حداقل ۶ کاراکتر، یک حرف بزرگ و یک حرف کوچک انگلیسی",
+    copy_code: "کپی کد",
+    copy_link: "کپی لینک اتاق",
+    focus_mode: "حالت تمرکز",
+    export_book: "دانلود کتاب",
+    finish_match: "پایان مسابقه",
+    add_chapter: "+ فصل جدید",
+    resume_btn: "ادامه نوشتن",
+    history_btn: "همه تاریخچه‌ها",
+    lang_btn: "EN",
+    brand_fa: "هم‌قلم",
+    brand_en: "Hamghalam"
+  },
+  en: {
+    title: "Hamghalam — Multiplayer Book Writing Race",
+    nav_login: "Log In",
+    nav_signup: "Sign Up",
+    nav_logout: "Log Out",
+    hero_eyebrow: "Live 2–4 Player Writing Competition",
+    hero_title: 'Multiple writers, one prompt, <span class="accent">one book-writing race</span>',
+    hero_desc: "Create a 2, 3, or 4-player room, pick a book topic, and write in a focused editor while seeing live who is typing and every writer's word count!",
+    host_badge: "Host",
+    create_title: "Create New Room",
+    create_desc: "Start a private room and share the code or link so friends can join the race.",
+    guest_badge: "Guest",
+    join_title: "Join a Room",
+    join_desc: "Enter the room code your friend sent and jump straight into the topic lobby.",
+    writer_name_label: "Writer Name (You)",
+    room_code_label: "Room Code",
+    create_btn: "Create Race Room",
+    join_btn: "Join Room",
+    demo_prompt: "Want to try the writing arena solo right now?",
+    demo_btn: "Start Practice Race vs Simulated Writers",
+    leave_room: "Leave Room",
+    close_room: "Close Room",
+    ph_name: "Enter your desired name",
+    ph_code: "e.g. HQ-4829",
+    ph_identifier: "Enter your username or email",
+    ph_login_pass: "Enter your password",
+    ph_signup_pass: "Min 6 chars, 1 uppercase & 1 lowercase letter",
+    copy_code: "Copy Code",
+    copy_link: "Copy Room Link",
+    focus_mode: "Focus Mode",
+    export_book: "Download Book",
+    finish_match: "Finish Race",
+    add_chapter: "+ New Chapter",
+    resume_btn: "Resume Writing",
+    history_btn: "All History",
+    lang_btn: "FA",
+    brand_fa: "Hamghalam",
+    brand_en: "هم‌قلم"
+  }
+};
+
+function applyLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "fa";
+  localStorage.setItem("hamghalam_lang", currentLang);
+  const t = I18N[currentLang];
+
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === "en" ? "ltr" : "rtl";
+  document.title = t.title;
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (t[key]) el.textContent = t[key];
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const key = el.dataset.i18nHtml;
+    if (t[key]) el.innerHTML = t[key];
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.dataset.i18nPlaceholder;
+    if (t[key]) el.placeholder = t[key];
+  });
+
+  const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  const setPh = (id, val) => { const el = document.getElementById(id); if (el) el.placeholder = val; };
+
+  setText("lang-toggle", t.lang_btn);
+  setText("copy-code-btn", t.copy_code);
+  setText("copy-link-btn", t.copy_link);
+  setText("arena-copy-link-btn", t.copy_link);
+  setText("focus-mode-btn", t.focus_mode);
+  setText("export-book-btn", t.export_book);
+  setText("finish-match-btn", t.finish_match);
+  setText("add-chapter-btn", t.add_chapter);
+  setText("resume-last-btn", t.resume_btn);
+  setText("open-history-btn", t.history_btn);
+
+  setPh("join-code", t.ph_code);
+  setPh("login-identifier", t.ph_identifier);
+  setPh("signup-identifier", t.ph_identifier);
+  setPh("login-password", t.ph_login_pass);
+  setPh("signup-password", t.ph_signup_pass);
+  setPh("profile-name-input", t.ph_name);
+  setPh("signup-name", t.ph_name);
+
+  const brandStrong = document.querySelector(".brand-text strong");
+  const brandSmall = document.querySelector(".brand-text small");
+  if (brandStrong) brandStrong.textContent = t.brand_fa;
+  if (brandSmall) brandSmall.textContent = t.brand_en;
+}
+
+document.getElementById("lang-toggle")?.addEventListener("click", () => {
+  applyLanguage(currentLang === "fa" ? "en" : "fa");
+});
+
+applyLanguage(currentLang);

@@ -1432,7 +1432,36 @@ body.focus-mode .arena-layout { grid-template-columns: 1fr; max-width: 860px; }
   .gallery-layout { grid-template-columns: 1fr; }
 }
 
-/* Academic Paper Toolbar & Micro-Story Limit Bar */
+/* Lobby Auth Gate */
+.auth-gate-card {
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 2.2rem 1.8rem;
+  border-top: 4px solid var(--accent);
+}
+
+.auth-gate-card h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.38rem;
+}
+
+.auth-gate-card .card-desc {
+  margin: 0 auto 1.5rem;
+  max-width: 48ch;
+}
+
+.auth-gate-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.auth-gate-actions .btn {
+  min-width: 150px;
+}
 .academic-toolbar {
   background: var(--brand-blue-soft);
   border-bottom: 1px solid color-mix(in srgb, var(--brand-blue) 22%, var(--border));

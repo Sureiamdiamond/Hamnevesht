@@ -490,9 +490,23 @@ function startCountdown() {
 }
 
 function renderTimer() {
-  const m = String(Math.floor(state.remainingSec / 60)).padStart(2, "0");
-  const s = String(state.remainingSec % 60).padStart(2, "0");
-  document.getElementById("arena-timer").textContent = `${m}:${s}`;
+  const total = state.remainingSec;
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+
+  const hh = String(hours).padStart(2, "0");
+  const mm = String(mins).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+
+  let text = `${mm}:${ss}`;
+  if (days > 0) {
+    text = `${days}d ${hh}:${mm}:${ss}`;
+  } else if (hours > 0) {
+    text = `${hh}:${mm}:${ss}`;
+  }
+  document.getElementById("arena-timer").textContent = text;
 }
 
 function startDemoOpponent() {

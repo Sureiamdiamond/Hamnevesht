@@ -126,13 +126,13 @@ function generateRoomCode() {
   for (let i = 0; i < 4; i++) {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `HK-${code}`;
+  return `HQ-${code}`;
 }
 
 function normalizeCode(raw) {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!clean) return "";
-  return clean.startsWith("HK-") ? clean : `HK-${clean}`;
+  return (clean.startsWith("HQ-") || clean.startsWith("HK-")) ? clean : `HQ-${clean}`;
 }
 
 function peerIdForRoom(code) {
@@ -879,7 +879,7 @@ function switchAuthTab(tab) {
   loginForm.hidden = !isLogin;
   signupForm.hidden = isLogin;
   authErrorEl.hidden = true;
-  document.getElementById("auth-modal-title").textContent = isLogin ? "ورود به حساب همکتاب" : "ثبت‌نام نویسنده جدید";
+  document.getElementById("auth-modal-title").textContent = isLogin ? "ورود به حساب هم‌قلم" : "ثبت‌نام نویسنده جدید";
   document.getElementById("auth-modal-sub").textContent = isLogin
     ? "برای دسترسی به پروفایل، تاریخچه کتاب‌ها و اچیومنت‌ها وارد شو."
     : "حساب خودت را بساز تا همه کتاب‌ها، مسابقات و اچیومنت‌هایت ذخیره شوند.";
@@ -1398,7 +1398,7 @@ document.getElementById("focus-mode-btn").addEventListener("click", (e) => {
 
 // Export book as Markdown
 function downloadBookSnapshot(snap) {
-  const title = (snap.bookTitle || "").trim() || snap.selectedTopic || "کتاب همکتاب";
+  const title = (snap.bookTitle || "").trim() || snap.selectedTopic || "کتاب هم‌قلم";
   const chapters = snap.chapters || [];
   const words = chapters.reduce((s, c) => s + countWords(c.content || ""), 0);
   const body = chapters

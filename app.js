@@ -409,10 +409,8 @@ function syncProfileHeaderAndInputs() {
   const resumeBanner = document.getElementById("resume-banner");
 
   if (profile && profile.name) {
-    guestActions.hidden = true;
-    guestActions.style.display = "none";
-    userActions.hidden = false;
-    userActions.style.display = "flex";
+    if (guestActions) { guestActions.hidden = true; guestActions.style.display = "none"; }
+    if (userActions) { userActions.hidden = false; userActions.style.display = "flex"; }
     if (authGate) { authGate.hidden = true; authGate.style.display = "none"; }
     if (lobbyCards) { lobbyCards.hidden = false; lobbyCards.style.display = ""; }
     navAvatar.textContent = profile.avatar || "✍️";
@@ -420,10 +418,8 @@ function syncProfileHeaderAndInputs() {
     document.getElementById("host-name").value = profile.name;
     document.getElementById("guest-name").value = profile.name;
   } else {
-    guestActions.hidden = false;
-    guestActions.style.display = "flex";
-    userActions.hidden = true;
-    userActions.style.display = "none";
+    if (guestActions) { guestActions.hidden = false; guestActions.style.display = "flex"; }
+    if (userActions) { userActions.hidden = true; userActions.style.display = "none"; }
     if (authGate) { authGate.hidden = false; authGate.style.display = ""; }
     if (lobbyCards) { lobbyCards.hidden = true; lobbyCards.style.display = "none"; }
     if (resumeBanner) { resumeBanner.hidden = true; resumeBanner.style.display = "none"; }
@@ -1401,8 +1397,8 @@ function showAuthError(msg) {
   authErrorEl.hidden = false;
 }
 
-document.getElementById("open-login-btn").addEventListener("click", () => openAuthModal("login"));
-document.getElementById("open-signup-btn").addEventListener("click", () => openAuthModal("signup"));
+document.getElementById("open-login-btn")?.addEventListener("click", () => openAuthModal("login"));
+document.getElementById("open-signup-btn")?.addEventListener("click", () => openAuthModal("signup"));
 document.getElementById("gate-login-btn")?.addEventListener("click", () => openAuthModal("login"));
 document.getElementById("gate-signup-btn")?.addEventListener("click", () => openAuthModal("signup"));
 document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));

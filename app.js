@@ -7,6 +7,27 @@ const TOPICS = [
   { id: "t6", title: "شهری که کسی در آن نمی‌خوابد", desc: "داستان نویسنده‌ای که برای اولین بار خواب می‌بیند" }
 ];
 
+const AVATARS = ["✍️", "📖", "🪶", "🦉", "☕", "🌙", "🔥", "🎭"];
+
+const ACHIEVEMENTS = [
+  { id: "first_profile", icon: "🪶", title: "اولین گام", desc: "پروفایل نویسندگی خودت را ساختی", check: (p, h) => Boolean(p && p.name) },
+  { id: "words_100", icon: "✍️", title: "شروع داستان", desc: "حداقل ۱۰۰ کلمه در مجموع نوشتی", check: (_, h) => sumHistoryWords(h) >= 100 },
+  { id: "words_500_single", icon: "📖", title: "قلم روان", desc: "۵۰۰ کلمه یا بیشتر در یک کتاب نوشتی", check: (_, h) => h.some((r) => (r.myWords || 0) >= 500) },
+  { id: "first_win", icon: "🏆", title: "اولین پیروزی", desc: "برنده یک مسابقه دو نفره شدی", check: (_, h) => h.some((r) => r.status === "won") },
+  { id: "chapters_3", icon: "📑", title: "فصل‌ساز", desc: "کتابی با حداقل ۳ فصل نوشتی", check: (_, h) => h.some((r) => (r.chapters?.length || 0) >= 3) },
+  { id: "words_2000", icon: "🔥", title: "نویسنده پرکار", desc: "مجموع کلماتت به ۲۰۰۰ کلمه رسید", check: (_, h) => sumHistoryWords(h) >= 2000 },
+  { id: "marathon", icon: "🌙", title: "ماراتن نویسندگی", desc: "مسابقه‌ای با زمان ۱ ساعت یا بیشتر ساختی", check: (_, h) => h.some((r) => (r.durationMin || 0) >= 60) },
+  { id: "goal_hit", icon: "🎯", title: "هدف‌زن", desc: "به ۱۰۰٪ هدف کلمات یک مسابقه رسیدی", check: (_, h) => h.some((r) => (r.myWords || 0) >= (r.wordGoal || 500)) }
+];
+
+const STORAGE = {
+  profile: "hamketab_profile_v1",
+  history: "hamketab_history_v1",
+  unlockedAch: "hamketab_unlocked_ach_v1"
+};
+
+let selectedAvatar = AVATARS[0];
+
 const state = {
   mode: null, // "host" | "guest" | "demo"
   roomCode: "",
@@ -41,6 +62,7 @@ let bc = null;
 const viewLobby = document.getElementById("view-lobby");
 const viewRoom = document.getElementById("view-room");
 const viewArena = document.getElementById("view-arena");
+const viewProfile = document.getElementById("view-profile");
 const connectionPill = document.getElementById("connection-pill");
 const toastEl = document.getElementById("toast");
 
@@ -73,6 +95,7 @@ function showView(name) {
   viewLobby.hidden = name !== "lobby";
   viewRoom.hidden = name !== "room";
   viewArena.hidden = name !== "arena";
+  viewProfile.hidden = name !== "profile";
 }
 
 function setConnectionPill(text, visible = true) {
@@ -128,9 +151,194 @@ function roomStorageKey(code) {
   return `hamketab_room_${code.toUpperCase()}`;
 }
 
-function saveRoomSession() {
+function sumHistoryWords(history) {
+  return history.reduce((sum, item) => sum + (item.myWords || 0), 0);
+}
+
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE.profile);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveProfile(profile) {
+  try {
+    localStorage.setItem(STORAGE.profile, JSON.stringify(profile));
+  } catch {}
+  syncProfileHeaderAndInputs();
+  checkAndNotifyAchievements();
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE.history);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(list) {
+  try {
+    localStorage.setItem(STORAGE.history, JSON.stringify(list));
+  } catch {}
+}
+
+function upsertHistoryRecord(snapshot) {
+  const history = loadHistory();
+  const idx = history.findIndex((item) => item.roomCode === snapshot.roomCode);
+  if (idx >= 0) {
+    history[idx] = { ...history[idx], ...snapshot };
+  } else {
+    history.unshift(snapshot);
+  }
+  saveHistory(history);
+  checkAndNotifyAchievements();
+}
+
+function getRankForWords(totalWords) {
+  if (totalWords >= 5000) return "استاد قلم 👑";
+  if (totalWords >= 2000) return "رمان‌نویس حرفه‌ای";
+  if (totalWords >= 500) return "داستان‌نویس";
+  return "نویسنده تازه‌کار";
+}
+
+function syncProfileHeaderAndInputs() {
+  const profile = loadProfile();
+  const navAvatar = document.getElementById("nav-avatar");
+  const navName = document.getElementById("nav-profile-name");
+  if (profile && profile.name) {
+    navAvatar.textContent = profile.avatar || "✍️";
+    navName.textContent = profile.name;
+    const hostInput = document.getElementById("host-name");
+    const guestInput = document.getElementById("guest-name");
+    if (!hostInput.value) hostInput.value = profile.name;
+    if (!guestInput.value) guestInput.value = profile.name;
+  } else {
+    navAvatar.textContent = "✍️";
+    navName.textContent = "ساخت پروفایل";
+  }
+}
+
+function checkAndNotifyAchievements() {
+  const profile = loadProfile();
+  const history = loadHistory();
+  let prevUnlocked = [];
+  try {
+    prevUnlocked = JSON.parse(localStorage.getItem(STORAGE.unlockedAch) || "[]");
+  } catch {}
+
+  const nowUnlocked = ACHIEVEMENTS.filter((a) => a.check(profile, history)).map((a) => a.id);
+  const newly = nowUnlocked.filter((id) => !prevUnlocked.includes(id));
+
+  if (newly.length > 0) {
+    try { localStorage.setItem(STORAGE.unlockedAch, JSON.stringify(nowUnlocked)); } catch {}
+    const first = ACHIEVEMENTS.find((a) => a.id === newly[0]);
+    if (first) showToast(`🎉 اچیومنت جدید باز شد: ${first.icon} ${first.title}`);
+  }
+}
+
+function renderProfileView() {
+  const profile = loadProfile();
+  const history = loadHistory();
+  const totalWords = sumHistoryWords(history);
+  const wins = history.filter((h) => h.status === "won").length;
+  const unlockedIds = ACHIEVEMENTS.filter((a) => a.check(profile, history)).map((a) => a.id);
+
+  selectedAvatar = profile?.avatar || AVATARS[0];
+  document.getElementById("profile-avatar-preview").textContent = selectedAvatar;
+  document.getElementById("profile-display-name").textContent = profile?.name || "نویسنده مهمان";
+  document.getElementById("profile-rank").textContent = getRankForWords(totalWords);
+  document.getElementById("profile-name-input").value = profile?.name || "";
+  document.getElementById("profile-bio-input").value = profile?.bio || "";
+
+  // Avatar picker
+  const picker = document.getElementById("avatar-picker");
+  picker.innerHTML = "";
+  for (const av of AVATARS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `avatar-opt ${av === selectedAvatar ? "selected" : ""}`;
+    btn.textContent = av;
+    btn.addEventListener("click", () => {
+      selectedAvatar = av;
+      document.getElementById("profile-avatar-preview").textContent = av;
+      picker.querySelectorAll(".avatar-opt").forEach((el) => el.classList.toggle("selected", el.textContent === av));
+    });
+    picker.appendChild(btn);
+  }
+
+  // Stats
+  document.getElementById("pstat-words").textContent = String(totalWords);
+  document.getElementById("pstat-matches").textContent = String(history.length);
+  document.getElementById("pstat-wins").textContent = String(wins);
+  document.getElementById("pstat-achievements").textContent = `${unlockedIds.length}/${ACHIEVEMENTS.length}`;
+
+  // Achievements
+  const achGrid = document.getElementById("achievements-grid");
+  achGrid.innerHTML = "";
+  for (const ach of ACHIEVEMENTS) {
+    const isUnlocked = unlockedIds.includes(ach.id);
+    const el = document.createElement("div");
+    el.className = `ach-card ${isUnlocked ? "unlocked" : ""}`;
+    el.innerHTML = `
+      <span class="ach-icon">${ach.icon}</span>
+      <div>
+        <strong>${ach.title}${isUnlocked ? " ✓" : ""}</strong>
+        <small>${ach.desc}</small>
+      </div>
+    `;
+    achGrid.appendChild(el);
+  }
+
+  // History list
+  const histList = document.getElementById("history-list");
+  histList.innerHTML = "";
+  if (history.length === 0) {
+    histList.innerHTML = `<div class="history-empty">هنوز مسابقه‌ای در تاریخچه نداری. اولین اتاقت را بساز و نوشتن را شروع کن!</div>`;
+    return;
+  }
+
+  for (const item of history) {
+    const statusMap = {
+      active: { text: "در حال نوشتن", cls: "active" },
+      won: { text: "برنده 🏆", cls: "won" },
+      lost: { text: "پایان‌یافته", cls: "" },
+      tie: { text: "مساوی 🤝", cls: "" }
+    };
+    const st = statusMap[item.status] || statusMap.active;
+    const dateStr = item.updatedAt ? new Date(item.updatedAt).toLocaleDateString("fa-IR") : "";
+
+    const row = document.createElement("div");
+    row.className = "history-item";
+    row.innerHTML = `
+      <div class="history-main">
+        <h4>${item.bookTitle || item.selectedTopic || "کتاب بدون عنوان"}</h4>
+        <div class="history-meta">
+          <span class="history-status ${st.cls}">${st.text}</span>
+          <span>اتاق: <strong dir="ltr">${item.roomCode}</strong></span>
+          <span>رقیب: ${item.oppName || "تعیین نشده"}</span>
+          <span>کلمات شما: <strong>${item.myWords || 0}</strong></span>
+          ${dateStr ? `<span>${dateStr}</span>` : ""}
+        </div>
+      </div>
+      <div class="history-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-resume-code="${item.roomCode}">ادامه نوشتن</button>
+        <button type="button" class="btn btn-outline btn-sm" data-download-code="${item.roomCode}">دانلود (.md)</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-delete-code="${item.roomCode}">حذف</button>
+      </div>
+    `;
+    histList.appendChild(row);
+  }
+}
+
+function saveRoomSession(statusOverride) {
   if (!state.roomCode || state.mode === "demo") return;
   try {
+    const prev = loadRoomSession(state.roomCode);
     const snapshot = {
       mode: state.mode,
       roomCode: state.roomCode,
@@ -141,14 +349,17 @@ function saveRoomSession() {
       durationMin: state.durationMin,
       matchStarted: state.matchStarted,
       endTime: state.endTime,
-      bookTitle: state.bookTitle,
+      bookTitle: state.bookTitle || state.selectedTopic,
       chapters: state.chapters,
       activeChapterId: state.activeChapterId,
+      myWords: getTotalWords(),
       oppWords: state.oppWords,
+      status: statusOverride || prev?.status || "active",
       updatedAt: Date.now()
     };
     localStorage.setItem(roomStorageKey(state.roomCode), JSON.stringify(snapshot));
     localStorage.setItem("hamketab_last_room", state.roomCode);
+    upsertHistoryRecord(snapshot);
   } catch {}
 }
 
@@ -589,9 +800,77 @@ document.getElementById("resume-last-btn").addEventListener("click", () => {
   if (lastCode) resumeSavedRoom(lastCode);
 });
 
-document.getElementById("copy-last-link-btn").addEventListener("click", () => {
-  const lastCode = localStorage.getItem("hamketab_last_room");
-  if (lastCode) copyRoomLink(lastCode);
+document.getElementById("open-history-btn").addEventListener("click", () => {
+  renderProfileView();
+  showView("profile");
+});
+
+document.getElementById("profile-nav-btn").addEventListener("click", () => {
+  if (state.roomCode && state.mode !== "demo") {
+    openConfirmModal({
+      title: "رفتن به پروفایل",
+      message: "این اتاق در تاریخچه پروفایلت ذخیره شده است. می‌خواهی به صفحه پروفایل بروی؟",
+      okLabel: "بله، برو به پروفایل",
+      showRoomLink: true,
+      onConfirm: () => {
+        leaveToLobby();
+        renderProfileView();
+        showView("profile");
+      }
+    });
+    return;
+  }
+  renderProfileView();
+  showView("profile");
+});
+
+document.getElementById("profile-back-btn").addEventListener("click", () => {
+  renderResumeBanner();
+  showView("lobby");
+});
+
+document.getElementById("profile-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = document.getElementById("profile-name-input").value.trim();
+  const bio = document.getElementById("profile-bio-input").value.trim();
+  if (!name) return;
+  saveProfile({
+    name,
+    bio,
+    avatar: selectedAvatar,
+    updatedAt: Date.now()
+  });
+  renderProfileView();
+  showToast("پروفایل نویسندگی تو ذخیره شد!");
+});
+
+document.getElementById("history-list").addEventListener("click", (e) => {
+  const resumeBtn = e.target.closest("[data-resume-code]");
+  if (resumeBtn) {
+    resumeSavedRoom(resumeBtn.dataset.resumeCode);
+    return;
+  }
+
+  const dlBtn = e.target.closest("[data-download-code]");
+  if (dlBtn) {
+    const item = loadRoomSession(dlBtn.dataset.downloadCode);
+    if (!item) return;
+    downloadBookSnapshot(item);
+    return;
+  }
+
+  const delBtn = e.target.closest("[data-delete-code]");
+  if (delBtn) {
+    const code = delBtn.dataset.deleteCode;
+    const filtered = loadHistory().filter((h) => h.roomCode !== code);
+    saveHistory(filtered);
+    try { localStorage.removeItem(roomStorageKey(code)); } catch {}
+    if (localStorage.getItem("hamketab_last_room") === code) {
+      localStorage.setItem("hamketab_last_room", filtered[0]?.roomCode || "");
+    }
+    renderProfileView();
+    showToast("از تاریخچه حذف شد.");
+  }
 });
 
 function leaveToLobby() {
@@ -618,17 +897,10 @@ function openConfirmModal({ title, message, okLabel, showRoomLink = true, onConf
   const linkBox = document.getElementById("confirm-link-box");
   const canShowLink = showRoomLink && Boolean(state.roomCode) && state.mode !== "demo";
   linkBox.hidden = !canShowLink;
-  if (canShowLink) {
-    document.getElementById("confirm-room-url").value = getRoomUrl(state.roomCode);
-  }
 
   pendingConfirmAction = onConfirm;
   if (!confirmModal.open) confirmModal.showModal();
 }
-
-document.getElementById("confirm-copy-link-btn").addEventListener("click", () => {
-  copyRoomLink(state.roomCode);
-});
 
 document.getElementById("confirm-cancel-btn").addEventListener("click", () => {
   pendingConfirmAction = null;
@@ -938,12 +1210,14 @@ document.getElementById("focus-mode-btn").addEventListener("click", (e) => {
 });
 
 // Export book as Markdown
-function exportBook() {
-  const title = state.bookTitle.trim() || state.selectedTopic || "کتاب همکتاب";
-  const body = state.chapters
-    .map((ch) => `## ${ch.title}\n\n${ch.content.trim()}`)
+function downloadBookSnapshot(snap) {
+  const title = (snap.bookTitle || "").trim() || snap.selectedTopic || "کتاب همکتاب";
+  const chapters = snap.chapters || [];
+  const words = chapters.reduce((s, c) => s + countWords(c.content || ""), 0);
+  const body = chapters
+    .map((ch) => `## ${ch.title}\n\n${(ch.content || "").trim()}`)
     .join("\n\n---\n\n");
-  const fullText = `# ${title}\n\nنویسنده: ${state.myName}\nموضوع مسابقه: ${state.selectedTopic}\nتعداد کلمات: ${state.myWords}\n\n${body}\n`;
+  const fullText = `# ${title}\n\nنویسنده: ${snap.myName || ""}\nموضوع مسابقه: ${snap.selectedTopic || ""}\nتعداد کلمات: ${words}\n\n${body}\n`;
 
   const blob = new Blob([fullText], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -953,6 +1227,15 @@ function exportBook() {
   a.click();
   URL.revokeObjectURL(url);
   showToast("فایل کتاب دانلود شد!");
+}
+
+function exportBook() {
+  downloadBookSnapshot({
+    bookTitle: state.bookTitle,
+    selectedTopic: state.selectedTopic,
+    myName: state.myName,
+    chapters: state.chapters
+  });
 }
 
 document.getElementById("export-book-btn").addEventListener("click", exportBook);
@@ -972,9 +1255,16 @@ function openResultModal(customSubtitle) {
   document.getElementById("res-opp-words").textContent = String(state.oppWords);
 
   let outcome = "مساوی شدید! هر دو عالی نوشتید.";
-  if (state.myWords > state.oppWords) outcome = "تبریک! شما برنده این مسابقه نویسندگی شدید 🏆";
-  else if (state.myWords < state.oppWords) outcome = `${state.oppName} در تعداد کلمات جلوتر بود — دور بعدی مال توست!`;
+  let status = "tie";
+  if (state.myWords > state.oppWords) {
+    outcome = "تبریک! شما برنده این مسابقه نویسندگی شدید 🏆";
+    status = "won";
+  } else if (state.myWords < state.oppWords) {
+    outcome = `${state.oppName} در تعداد کلمات جلوتر بود — دور بعدی مال توست!`;
+    status = "lost";
+  }
 
+  saveRoomSession(status);
   document.getElementById("result-subtitle").textContent = customSubtitle ? `${customSubtitle} — ${outcome}` : outcome;
   if (!resultModal.open) resultModal.showModal();
 }
@@ -1029,8 +1319,9 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
-// Auto-resume saved room OR pre-fill invite link (?room=HK-XXXX)
-(function checkInviteLink() {
+// Init profile, history banner & invite link (?room=HK-XXXX)
+(function initApp() {
+  syncProfileHeaderAndInputs();
   renderResumeBanner();
   const params = new URLSearchParams(window.location.search);
   const rawRoom = params.get("room");

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>هم‌قلم | Hamghalam — مسابقه گروهی نوشتن کتاب</title>
-  <meta name="description" content="هم‌قلم (Hamghalam) — پلتفرم مسابقه دو تا چهار نفره نوشتن کتاب؛ اتاق بساز، موضوع انتخاب کن، بنویس و لحظه‌ای وضعیت و تعداد کلمات رقبا را ببین.">
+  <title>هم‌نوشت | Hamnevesht — مسابقه گروهی نوشتن کتاب</title>
+  <meta name="description" content="هم‌نوشت (Hamnevesht) — پلتفرم مسابقه دو تا چهار نفره نوشتن کتاب؛ اتاق بساز، موضوع انتخاب کن، بنویس و لحظه‌ای وضعیت و تعداد کلمات رقبا را ببین.">
   <link rel="icon" href="icon.png?v=7" type="image/png">
   <link rel="apple-touch-icon" href="icon.png?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,18 +12,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=15">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="app.js?v=16" defer></script>
+  <script src="app.js?v=17" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a href="#" class="brand" id="brand-home" aria-label="هم‌قلم">
+      <a href="#" class="brand" id="brand-home" aria-label="هم‌نوشت">
         <span class="brand-mark">
-          <img src="icon.png?v=7" alt="لوگوی هم‌قلم" class="brand-logo">
+          <img src="icon.png?v=7" alt="لوگوی هم‌نوشت" class="brand-logo">
         </span>
         <span class="brand-text">
-          <strong>هم‌قلم</strong>
-          <small>Hamghalam</small>
+          <strong>هم‌نوشت</strong>
+          <small>Hamnevesht</small>
         </span>
       </a>
 
@@ -106,7 +106,7 @@
               </label>
               <label class="field">
                 <span data-i18n="room_code_label">کد اتاق</span>
-                <input type="text" id="join-code" placeholder="مثلاً: HQ-4829" required maxlength="12" dir="ltr" class="code-input">
+                <input type="text" id="join-code" placeholder="مثلاً: HN-4829" required maxlength="12" dir="ltr" class="code-input">
               </label>
               <button type="submit" class="btn btn-outline btn-lg" data-i18n="join_btn">ورود به اتاق</button>
             </form>
@@ -444,7 +444,7 @@
       <div class="container">
         <div class="room-top">
           <div>
-            <span class="eyebrow">تالار افتخارات هم‌قلم</span>
+            <span class="eyebrow">تالار افتخارات هم‌نوشت</span>
             <h2>برترین نویسندگان و گالری داستان‌ها</h2>
           </div>
           <button type="button" id="gallery-back-btn" class="btn btn-outline">بازگشت به صفحه اصلی</button>
@@ -476,7 +476,7 @@
   <!-- Match Finish Modal -->
   <dialog id="result-modal" class="modal" aria-labelledby="result-title">
     <div class="modal-inner">
-      <span class="eyebrow">پایان مسابقه هم‌قلم</span>
+      <span class="eyebrow">پایان مسابقه هم‌نوشت</span>
       <h2 id="result-title">نتیجه مسابقه</h2>
       <p id="result-subtitle" class="result-subtitle"></p>
 
@@ -524,7 +524,7 @@
         <button type="button" id="tab-signup" class="auth-tab" role="tab" aria-selected="false">ثبت‌نام</button>
       </div>
 
-      <h2 id="auth-modal-title" class="auth-title">ورود به حساب هم‌قلم</h2>
+      <h2 id="auth-modal-title" class="auth-title">ورود به حساب هم‌نوشت</h2>
       <p id="auth-modal-sub" class="auth-sub">برای دسترسی به پروفایل، تاریخچه کتاب‌ها و اچیومنت‌ها وارد شو.</p>
       <div id="auth-error" class="auth-error" hidden></div>
 

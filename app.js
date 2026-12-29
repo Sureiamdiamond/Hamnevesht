@@ -1190,10 +1190,28 @@ const MICRO_DURATIONS = [
   { val: 30, label: "۳۰ دقیقه" }
 ];
 
+const STORY_WORD_GOALS = [
+  { val: 150, label: "۱۵۰ کلمه (چالش فوری)" },
+  { val: 250, label: "۲۵۰ کلمه (سریع)" },
+  { val: 500, label: "۵۰۰ کلمه (استاندارد)" },
+  { val: 1000, label: "۱۰۰۰ کلمه (فصل کامل)" },
+  { val: 2000, label: "۲۰۰۰ کلمه (ماراتن)" },
+  { val: 3000, label: "۳۰۰۰ کلمه (رمان کوتاه)" },
+  { val: 3500, label: "۳۵۰۰ کلمه (داستان بلند)" },
+  { val: 4000, label: "۴۰۰۰ کلمه (فوق ماراتن)" }
+];
+
+const SCIENTIFIC_WORD_GOALS = [
+  { val: 3400, label: "۳۴۰۰ کلمه (۱۵٪ کمتر از استاندارد)" },
+  { val: 4000, label: "۴۰۰۰ کلمه (استاندارد میانگین مقاله علمی)" },
+  { val: 4600, label: "۴۶۰۰ کلمه (۱۵٪ بیشتر از استاندارد)" }
+];
+
 function applyWritingModeUI() {
   const mode = state.writingMode || "story";
   const microField = document.getElementById("field-micro-words");
   const wordGoalField = document.getElementById("field-word-goal");
+  const wordGoalSelect = document.getElementById("setting-word-goal");
   const durationSelect = document.getElementById("setting-duration");
   if (microField) microField.hidden = mode !== "micro";
   if (wordGoalField) wordGoalField.hidden = mode === "micro";
@@ -1211,9 +1229,15 @@ function applyWritingModeUI() {
 
   if (mode === "micro") {
     state.wordGoal = state.microWords || 6;
-  } else {
-    const wg = document.getElementById("setting-word-goal");
-    if (wg) state.wordGoal = Number(wg.value) || 500;
+  } else if (wordGoalSelect) {
+    const goals = mode === "scientific" ? SCIENTIFIC_WORD_GOALS : STORY_WORD_GOALS;
+    wordGoalSelect.innerHTML = goals.map((g) => `<option value="${g.val}">${g.label}</option>`).join("");
+    if (goals.some((g) => g.val === state.wordGoal)) {
+      wordGoalSelect.value = String(state.wordGoal);
+    } else {
+      state.wordGoal = mode === "scientific" ? 4000 : 500;
+      wordGoalSelect.value = String(state.wordGoal);
+    }
   }
 }
 

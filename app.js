@@ -1157,8 +1157,15 @@ document.getElementById("open-signup-btn").addEventListener("click", () => openA
 document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
 document.getElementById("tab-signup").addEventListener("click", () => switchAuthTab("signup"));
 document.getElementById("auth-close-btn").addEventListener("click", () => authModal.close());
+let authModalPointerDownOnBackdrop = false;
+authModal.addEventListener("pointerdown", (e) => {
+  authModalPointerDownOnBackdrop = e.target === authModal;
+});
 authModal.addEventListener("click", (e) => {
-  if (e.target === authModal) authModal.close();
+  if (authModalPointerDownOnBackdrop && e.target === authModal) {
+    authModal.close();
+  }
+  authModalPointerDownOnBackdrop = false;
 });
 
 signupForm.addEventListener("submit", async (e) => {

@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="app.js?v=12" defer></script>
+  <script src="app.js?v=13" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -40,6 +40,8 @@
           </button>
           <button type="button" id="logout-nav-btn" class="btn btn-ghost btn-sm" data-i18n="nav_logout">خروج</button>
         </div>
+        <button type="button" id="gallery-nav-btn" class="btn btn-ghost btn-sm" title="گالری و برترین نویسندگان">🏆 گالری</button>
+        <button type="button" id="sound-toggle" class="icon-btn" aria-label="صداهای مسابقه" title="صداهای مسابقه">🔊</button>
         <button type="button" id="lang-toggle" class="icon-btn lang-btn" aria-label="تغییر زبان / Switch language" title="تغییر زبان / Language">EN</button>
         <button type="button" id="theme-toggle" class="icon-btn" aria-label="تغییر تم روشن و تاریک" title="تغییر تم">
           <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -140,14 +142,32 @@
         <!-- Topic Selection -->
         <div class="card room-section">
           <div class="section-title-row">
-            <h3>۱. انتخاب موضوع کتاب</h3>
-            <span class="hint" id="topic-sync-hint">انتخاب موضوع به‌صورت زنده برای هر دو نفر نمایش داده می‌شود</span>
+            <div>
+              <h3>۱. انتخاب موضوع کتاب</h3>
+              <span class="hint" id="topic-sync-hint">انتخاب موضوع به‌صورت زنده برای هر دو نفر نمایش داده می‌شود</span>
+            </div>
+            <button type="button" id="spin-topic-btn" class="btn btn-outline btn-sm">🎲 گردونه انتخاب تصادفی</button>
           </div>
           <div id="topic-grid" class="topic-grid"></div>
           <div class="custom-topic-row">
             <input type="text" id="custom-topic-input" placeholder="یا موضوع دلخواه خودتان را اینجا بنویسید..." maxlength="90">
             <button type="button" id="apply-custom-topic-btn" class="btn btn-outline btn-sm">انتخاب موضوع دلخواه</button>
           </div>
+        </div>
+
+        <!-- Lobby Mini Chat -->
+        <div class="card room-section chat-card">
+          <div class="section-title-row">
+            <h3>چت سریع لابی</h3>
+            <span class="hint">برای هماهنگی و کری‌خوانی قبل از شروع</span>
+          </div>
+          <div id="lobby-chat-messages" class="chat-messages">
+            <div class="chat-empty">هنوز پیامی ارسال نشده — سلام کن! 👋</div>
+          </div>
+          <form id="lobby-chat-form" class="chat-form">
+            <input type="text" id="lobby-chat-input" placeholder="پیامت را بنویس..." maxlength="180" autocomplete="off">
+            <button type="submit" class="btn btn-primary btn-sm">ارسال</button>
+          </form>
         </div>
 
         <!-- Match Settings -->
@@ -224,12 +244,19 @@
             </div>
 
             <div class="arena-top-actions">
+              <button type="button" id="send-twist-btn" class="btn btn-outline btn-sm" title="ارسال چالش ناگهانی برای همه">⚡ چالش ناگهانی</button>
               <button type="button" id="arena-copy-link-btn" class="btn btn-outline btn-sm">کپی لینک اتاق</button>
               <button type="button" id="focus-mode-btn" class="btn btn-outline btn-sm">حالت تمرکز</button>
               <button type="button" id="export-book-btn" class="btn btn-outline btn-sm">دانلود کتاب</button>
               <button type="button" id="finish-match-btn" class="btn btn-primary btn-sm">پایان مسابقه</button>
             </div>
           </div>
+        </div>
+
+        <div id="twist-banner" class="container twist-banner" hidden>
+          <span class="twist-badge">⚡ چالش ناگهانی</span>
+          <strong id="twist-text"></strong>
+          <button type="button" id="dismiss-twist-btn" class="twist-close" aria-label="بستن">✕</button>
         </div>
 
         <div class="container arena-layout">
@@ -379,7 +406,39 @@
         </div>
       </div>
     </section>
+    <!-- VIEW 5: GLOBAL LEADERBOARD & PUBLIC GALLERY -->
+    <section id="view-gallery" class="view" hidden>
+      <div class="container">
+        <div class="room-top">
+          <div>
+            <span class="eyebrow">تالار افتخارات هم‌قلم</span>
+            <h2>برترین نویسندگان و گالری داستان‌ها</h2>
+          </div>
+          <button type="button" id="gallery-back-btn" class="btn btn-outline">بازگشت به صفحه اصلی</button>
+        </div>
+
+        <div class="gallery-layout">
+          <div class="card">
+            <div class="section-title-row">
+              <h3>🏆 برترین نویسندگان</h3>
+              <span class="hint">بر اساس مجموع کلمات و پیروزی‌ها</span>
+            </div>
+            <div id="global-leaderboard" class="global-lb-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-title-row">
+              <h3>📚 گالری داستان‌های منتشرشده</h3>
+              <span class="hint">داستان‌های برتر را بخوان و لایک کن</span>
+            </div>
+            <div id="public-gallery-list" class="public-gallery-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
   <!-- Match Finish Modal -->
   <dialog id="result-modal" class="modal" aria-labelledby="result-title">
@@ -390,10 +449,17 @@
 
       <div id="result-scores" class="result-podium"></div>
 
+      <div id="story-showcase-wrap" class="story-showcase-wrap" hidden>
+        <h4>📖 خواندن داستان‌ها و رأی خلاقیت</h4>
+        <div id="story-showcase-list" class="story-showcase-list"></div>
+      </div>
+
       <div class="modal-actions">
-        <button type="button" id="modal-download-btn" class="btn btn-primary">دانلود متن کتاب (.md)</button>
+        <button type="button" id="modal-rematch-btn" class="btn btn-primary">🔄 مسابقه دوباره!</button>
+        <button type="button" id="modal-publish-btn" class="btn btn-outline">🌐 انتشار در گالری</button>
+        <button type="button" id="modal-download-btn" class="btn btn-outline">دانلود (.md)</button>
         <button type="button" id="modal-continue-btn" class="btn btn-outline">ادامه ویرایش</button>
-        <button type="button" id="modal-home-btn" class="btn btn-ghost">بازگشت به صفحه اصلی</button>
+        <button type="button" id="modal-home-btn" class="btn btn-ghost">صفحه اصلی</button>
       </div>
     </div>
   </dialog>

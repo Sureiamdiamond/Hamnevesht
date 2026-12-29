@@ -31,6 +31,40 @@ const STORAGE = {
 let selectedAvatar = AVATARS[0];
 let signupAvatar = AVATARS[0];
 
+// Backend PHP + MySQL session state (synced with api.php on ParsPack)
+const remoteAuth = {
+  enabled: false,
+  user: null,
+  history: []
+};
+let remoteSaveTimer = null;
+
+async function apiRequest(action, body = null) {
+  const opts = {
+    method: body ? "POST" : "GET",
+    credentials: "same-origin",
+    headers: { Accept: "application/json" }
+  };
+  if (body) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(`api.php?action=${encodeURIComponent(action)}`, opts);
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("API_UNAVAILABLE");
+  }
+  if (!res.ok || !data.ok) {
+    const err = new Error(data?.error || "خطا در ارتباط با سرور");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
 const state = {
   mode: null, // "host" | "guest" | "demo"
   roomCode: "",
@@ -191,6 +225,7 @@ function sumHistoryWords(history) {
 }
 
 function loadProfile() {
+  if (remoteAuth.enabled) return remoteAuth.user;
   const uid = getCurrentUserId();
   if (!uid) return null;
   const accounts = loadAccounts();
@@ -198,6 +233,14 @@ function loadProfile() {
 }
 
 function saveProfile(profileUpdates) {
+  if (remoteAuth.enabled) {
+    if (!remoteAuth.user) return;
+    remoteAuth.user = { ...remoteAuth.user, ...profileUpdates, updatedAt: Date.now() };
+    syncProfileHeaderAndInputs();
+    checkAndNotifyAchievements();
+    apiRequest("update_profile", profileUpdates).catch(() => {});
+    return;
+  }
   const uid = getCurrentUserId();
   if (!uid) return;
   const accounts = loadAccounts();
@@ -209,6 +252,9 @@ function saveProfile(profileUpdates) {
 }
 
 function loadHistory() {
+  if (remoteAuth.enabled && remoteAuth.user) {
+    return remoteAuth.history;
+  }
   try {
     const raw = localStorage.getItem(userKey("history"));
     return raw ? JSON.parse(raw) : [];
@@ -218,6 +264,10 @@ function loadHistory() {
 }
 
 function saveHistory(list) {
+  if (remoteAuth.enabled && remoteAuth.user) {
+    remoteAuth.history = list;
+    return;
+  }
   try {
     localStorage.setItem(userKey("history"), JSON.stringify(list));
   } catch {}
@@ -270,15 +320,24 @@ function checkAndNotifyAchievements() {
   const profile = loadProfile();
   const history = loadHistory();
   let prevUnlocked = [];
-  try {
-    prevUnlocked = JSON.parse(localStorage.getItem(userKey("ach")) || "[]");
-  } catch {}
+  if (remoteAuth.enabled && remoteAuth.user) {
+    prevUnlocked = Array.isArray(remoteAuth.user.unlockedAchievements) ? remoteAuth.user.unlockedAchievements : [];
+  } else {
+    try {
+      prevUnlocked = JSON.parse(localStorage.getItem(userKey("ach")) || "[]");
+    } catch {}
+  }
 
   const nowUnlocked = ACHIEVEMENTS.filter((a) => a.check(profile, history)).map((a) => a.id);
   const newly = nowUnlocked.filter((id) => !prevUnlocked.includes(id));
 
   if (newly.length > 0) {
-    try { localStorage.setItem(userKey("ach"), JSON.stringify(nowUnlocked)); } catch {}
+    if (remoteAuth.enabled && remoteAuth.user) {
+      remoteAuth.user.unlockedAchievements = nowUnlocked;
+      apiRequest("update_profile", { unlockedAchievements: nowUnlocked }).catch(() => {});
+    } else {
+      try { localStorage.setItem(userKey("ach"), JSON.stringify(nowUnlocked)); } catch {}
+    }
     const first = ACHIEVEMENTS.find((a) => a.id === newly[0]);
     if (first) showToast(`🎉 اچیومنت جدید باز شد: ${first.icon} ${first.title}`);
   }
@@ -403,10 +462,20 @@ function saveRoomSession(statusOverride) {
     localStorage.setItem(roomStorageKey(state.roomCode), JSON.stringify(snapshot));
     localStorage.setItem(userKey("last_room"), state.roomCode);
     upsertHistoryRecord(snapshot);
+    if (remoteAuth.enabled && remoteAuth.user) {
+      clearTimeout(remoteSaveTimer);
+      remoteSaveTimer = setTimeout(() => {
+        apiRequest("save_room", snapshot).catch(() => {});
+      }, statusOverride ? 0 : 900);
+    }
   } catch {}
 }
 
 function loadRoomSession(code) {
+  if (remoteAuth.enabled && remoteAuth.user) {
+    const found = remoteAuth.history.find((h) => h.roomCode === code.toUpperCase());
+    if (found) return found;
+  }
   try {
     const raw = localStorage.getItem(roomStorageKey(code));
     return raw ? JSON.parse(raw) : null;
@@ -418,8 +487,13 @@ function loadRoomSession(code) {
 function renderResumeBanner() {
   const banner = document.getElementById("resume-banner");
   const info = document.getElementById("resume-banner-info");
-  const lastCode = localStorage.getItem(userKey("last_room"));
-  const saved = lastCode ? loadRoomSession(lastCode) : null;
+  let saved = null;
+  if (remoteAuth.enabled && remoteAuth.user) {
+    saved = remoteAuth.history[0] || null;
+  } else {
+    const lastCode = localStorage.getItem(userKey("last_room"));
+    saved = lastCode ? loadRoomSession(lastCode) : null;
+  }
   if (!saved) {
     banner.hidden = true;
     banner.style.display = "none";
@@ -841,6 +915,10 @@ document.getElementById("copy-link-btn").addEventListener("click", () => copyRoo
 document.getElementById("arena-copy-link-btn").addEventListener("click", () => copyRoomLink());
 
 document.getElementById("resume-last-btn").addEventListener("click", () => {
+  if (remoteAuth.enabled && remoteAuth.user && remoteAuth.history[0]) {
+    resumeSavedRoom(remoteAuth.history[0].roomCode);
+    return;
+  }
   const lastCode = localStorage.getItem(userKey("last_room"));
   if (lastCode) resumeSavedRoom(lastCode);
 });
@@ -922,6 +1000,23 @@ signupForm.addEventListener("submit", async (e) => {
     return;
   }
 
+  if (remoteAuth.enabled) {
+    try {
+      const res = await apiRequest("signup", { name, identifier, password, avatar: signupAvatar });
+      remoteAuth.user = res.user;
+      remoteAuth.history = res.history || [];
+      signupForm.reset();
+      authModal.close();
+      syncProfileHeaderAndInputs();
+      renderResumeBanner();
+      checkAndNotifyAchievements();
+      showToast(`خوش اومدی ${res.user.name}! حسابت در دیتابیس ثبت شد.`);
+    } catch (err) {
+      showAuthError(err.message);
+    }
+    return;
+  }
+
   const accounts = loadAccounts();
   if (accounts[identifier]) {
     showAuthError("این نام کاربری یا ایمیل قبلاً ثبت شده است. از تب «ورود» وارد شو.");
@@ -952,6 +1047,22 @@ loginForm.addEventListener("submit", async (e) => {
   const identifier = document.getElementById("login-identifier").value.trim().toLowerCase();
   const password = document.getElementById("login-password").value;
 
+  if (remoteAuth.enabled) {
+    try {
+      const res = await apiRequest("login", { identifier, password });
+      remoteAuth.user = res.user;
+      remoteAuth.history = res.history || [];
+      loginForm.reset();
+      authModal.close();
+      syncProfileHeaderAndInputs();
+      renderResumeBanner();
+      showToast(`خوش برگشتی ${res.user.name}!`);
+    } catch (err) {
+      showAuthError(err.message);
+    }
+    return;
+  }
+
   const accounts = loadAccounts();
   const acc = accounts[identifier];
   if (!acc) {
@@ -973,8 +1084,14 @@ loginForm.addEventListener("submit", async (e) => {
   showToast(`خوش برگشتی ${acc.name}!`);
 });
 
-function logoutAccount() {
-  localStorage.removeItem(STORAGE.currentUser);
+async function logoutAccount() {
+  if (remoteAuth.enabled) {
+    try { await apiRequest("logout", {}); } catch {}
+    remoteAuth.user = null;
+    remoteAuth.history = [];
+  } else {
+    localStorage.removeItem(STORAGE.currentUser);
+  }
   document.getElementById("host-name").value = "";
   document.getElementById("guest-name").value = "";
   syncProfileHeaderAndInputs();
@@ -1057,6 +1174,9 @@ document.getElementById("history-list").addEventListener("click", (e) => {
     const code = delBtn.dataset.deleteCode;
     const filtered = loadHistory().filter((h) => h.roomCode !== code);
     saveHistory(filtered);
+    if (remoteAuth.enabled && remoteAuth.user) {
+      apiRequest("delete_room", { roomCode: code }).catch(() => {});
+    }
     try { localStorage.removeItem(roomStorageKey(code)); } catch {}
     if (localStorage.getItem(userKey("last_room")) === code) {
       localStorage.setItem(userKey("last_room"), filtered[0]?.roomCode || "");
@@ -1512,8 +1632,17 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
-// Init profile, history banner & invite link (?room=HK-XXXX)
-(function initApp() {
+// Init profile (PHP backend if available, else localStorage), history banner & invite link
+(async function initApp() {
+  try {
+    const me = await apiRequest("me");
+    remoteAuth.enabled = true;
+    remoteAuth.user = me.user || null;
+    remoteAuth.history = me.history || [];
+  } catch {
+    remoteAuth.enabled = false;
+  }
+
   syncProfileHeaderAndInputs();
   renderResumeBanner();
   const params = new URLSearchParams(window.location.search);

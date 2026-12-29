@@ -266,13 +266,13 @@ function generateRoomCode() {
   for (let i = 0; i < 4; i++) {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `HQ-${code}`;
+  return `HN-${code}`;
 }
 
 function normalizeCode(raw) {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!clean) return "";
-  return (clean.startsWith("HQ-") || clean.startsWith("HK-")) ? clean : `HQ-${clean}`;
+  return (clean.startsWith("HN-") || clean.startsWith("HQ-") || clean.startsWith("HK-")) ? clean : `HN-${clean}`;
 }
 
 function peerIdForRoom(code) {
@@ -1366,7 +1366,7 @@ function switchAuthTab(tab) {
   loginForm.hidden = !isLogin;
   signupForm.hidden = isLogin;
   authErrorEl.hidden = true;
-  document.getElementById("auth-modal-title").textContent = isLogin ? "ورود به حساب هم‌قلم" : "ثبت‌نام نویسنده جدید";
+  document.getElementById("auth-modal-title").textContent = isLogin ? "ورود به حساب هم‌نوشت" : "ثبت‌نام نویسنده جدید";
   document.getElementById("auth-modal-sub").textContent = isLogin
     ? "برای دسترسی به پروفایل، تاریخچه کتاب‌ها و اچیومنت‌ها وارد شو."
     : "حساب خودت را بساز تا همه کتاب‌ها، مسابقات و اچیومنت‌هایت ذخیره شوند.";
@@ -2108,7 +2108,7 @@ document.getElementById("focus-mode-btn").addEventListener("click", (e) => {
 
 // Export book as Markdown
 function downloadBookSnapshot(snap) {
-  const title = (snap.bookTitle || "").trim() || snap.selectedTopic || "کتاب هم‌قلم";
+  const title = (snap.bookTitle || "").trim() || snap.selectedTopic || "کتاب هم‌نوشت";
   const chapters = snap.chapters || [];
   const words = chapters.reduce((s, c) => s + countWords(c.content || ""), 0);
   const body = chapters
@@ -2291,7 +2291,7 @@ let currentLang = localStorage.getItem("hamghalam_lang") === "en" ? "en" : "fa";
 
 const I18N = {
   fa: {
-    title: "هم‌قلم | Hamghalam — مسابقه گروهی نوشتن کتاب",
+    title: "هم‌نوشت | Hamnevesht — مسابقه گروهی نوشتن کتاب",
     nav_login: "ورود",
     nav_signup: "ثبت‌نام",
     nav_logout: "خروج",
@@ -2313,7 +2313,7 @@ const I18N = {
     leave_room: "خروج از اتاق",
     close_room: "بستن کامل اتاق",
     ph_name: "نام مورد نظر خود را وارد کنید",
-    ph_code: "مثلاً: HQ-4829",
+    ph_code: "مثلاً: HN-4829",
     ph_identifier: "نام کاربری یا ایمیل خود را وارد کنید",
     ph_login_pass: "رمز عبور خود را وارد کنید",
     ph_signup_pass: "حداقل ۶ کاراکتر، یک حرف بزرگ و یک حرف کوچک انگلیسی",
@@ -2326,11 +2326,11 @@ const I18N = {
     resume_btn: "ادامه نوشتن",
     history_btn: "همه تاریخچه‌ها",
     lang_btn: "EN",
-    brand_fa: "هم‌قلم",
-    brand_en: "Hamghalam"
+    brand_fa: "هم‌نوشت",
+    brand_en: "Hamnevesht"
   },
   en: {
-    title: "Hamghalam — Multiplayer Book Writing Race",
+    title: "Hamnevesht — Multiplayer Book Writing Race",
     nav_login: "Log In",
     nav_signup: "Sign Up",
     nav_logout: "Log Out",
@@ -2352,7 +2352,7 @@ const I18N = {
     leave_room: "Leave Room",
     close_room: "Close Room",
     ph_name: "Enter your desired name",
-    ph_code: "e.g. HQ-4829",
+    ph_code: "e.g. HN-4829",
     ph_identifier: "Enter your username or email",
     ph_login_pass: "Enter your password",
     ph_signup_pass: "Min 6 chars, 1 uppercase & 1 lowercase letter",
@@ -2365,8 +2365,8 @@ const I18N = {
     resume_btn: "Resume Writing",
     history_btn: "All History",
     lang_btn: "FA",
-    brand_fa: "Hamghalam",
-    brand_en: "هم‌قلم"
+    brand_fa: "Hamnevesht",
+    brand_en: "هم‌نوشت"
   }
 };
 
@@ -2664,7 +2664,7 @@ document.getElementById("modal-publish-btn")?.addEventListener("click", async ()
     showToast("اول کمی داستان بنویس تا قابل انتشار باشد!");
     return;
   }
-  const title = (state.bookTitle || state.selectedTopic || "داستان هم‌قلم").trim();
+  const title = (state.bookTitle || state.selectedTopic || "داستان هم‌نوشت").trim();
   if (remoteAuth.enabled) {
     try {
       await apiRequest("publish_story", {
@@ -2675,7 +2675,7 @@ document.getElementById("modal-publish-btn")?.addEventListener("click", async ()
         authorAvatar: getMyAvatar(),
         wordCount: state.myWords
       });
-      showToast("داستانت در گالری عمومی هم‌قلم منتشر شد! 🌐");
+      showToast("داستانت در گالری عمومی هم‌نوشت منتشر شد! 🌐");
     } catch (err) {
       showToast(err.message);
     }

@@ -357,6 +357,13 @@ button, input, select, textarea { font-family: inherit; }
   border-color: var(--accent);
 }
 
+.field input::placeholder,
+.custom-topic-row input::placeholder,
+textarea::placeholder {
+  text-align: right;
+  direction: rtl;
+}
+
 .code-input {
   text-transform: uppercase;
   font-weight: 700;

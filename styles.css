@@ -290,6 +290,37 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--text-muted);
 }
 
+.resume-banner {
+  margin: 0 auto 1.5rem;
+  max-width: 860px;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.resume-banner strong {
+  display: block;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.resume-banner span {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.resume-banner-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 /* Room View */
 .room-top {
   display: flex;

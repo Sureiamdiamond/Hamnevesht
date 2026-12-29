@@ -92,7 +92,10 @@ const state = {
   typingTimeout: null,
   demoInterval: null,
   notified90Pct: false,
-  notified100Pct: false
+  notified100Pct: false,
+  usedTwist: false,
+  twistCooldownUntil: 0,
+  twistCooldownTimer: null
 };
 
 // Networking (PeerJS P2P Star Topology for 2-4 players + BroadcastChannel fallback)
@@ -924,7 +927,7 @@ function handleIncomingMessage(msg) {
       break;
 
     case "plot_twist":
-      showTwistBanner(msg.text || "");
+      showTwistBanner(msg.text || "", msg.cooldownUntil);
       break;
 
     case "rematch":
@@ -1595,6 +1598,9 @@ function launchArena(isResume = false) {
     state.oppTyping = false;
     state.notified90Pct = false;
     state.notified100Pct = false;
+    state.usedTwist = false;
+    state.twistCooldownUntil = 0;
+    if (state.twistCooldownTimer) { clearInterval(state.twistCooldownTimer); state.twistCooldownTimer = null; }
     state.bookTitle = state.selectedTopic;
     state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
     state.activeChapterId = 1;
@@ -1604,6 +1610,7 @@ function launchArena(isResume = false) {
     state.notified90Pct = pctNow >= 90;
     state.notified100Pct = pctNow >= 100;
   }
+  updateTwistButton();
 
   saveRoomSession();
   showView("arena");
@@ -2304,22 +2311,72 @@ document.getElementById("lobby-chat-form")?.addEventListener("submit", (e) => {
   sendPeerMessage({ type: "chat_message", author: state.myName || "نویسنده", text });
 });
 
-// 3. Plot Twists Banner
-function showTwistBanner(text) {
+// 3. Plot Twists Banner (1x per writer, 5-minute global cooldown)
+const TWIST_COOLDOWN_MS = 5 * 60 * 1000;
+
+function formatMmSs(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function updateTwistButton() {
+  const btn = document.getElementById("send-twist-btn");
+  if (!btn) return;
+  const remainingMs = state.twistCooldownUntil - Date.now();
+  if (state.usedTwist) {
+    btn.disabled = true;
+    btn.textContent = currentLang === "en" ? "⚡ Twist Used" : "⚡ چالش استفاده شد ✓";
+  } else if (remainingMs > 0) {
+    btn.disabled = true;
+    btn.textContent = `⏳ ${formatMmSs(remainingMs)}`;
+  } else {
+    btn.disabled = false;
+    btn.textContent = currentLang === "en" ? "⚡ Plot Twist" : "⚡ چالش ناگهانی";
+  }
+}
+
+function startTwistCooldown(untilTs) {
+  state.twistCooldownUntil = Math.max(state.twistCooldownUntil, untilTs || (Date.now() + TWIST_COOLDOWN_MS));
+  updateTwistButton();
+  if (state.twistCooldownTimer) clearInterval(state.twistCooldownTimer);
+  state.twistCooldownTimer = setInterval(() => {
+    if (Date.now() >= state.twistCooldownUntil) {
+      clearInterval(state.twistCooldownTimer);
+      state.twistCooldownTimer = null;
+    }
+    updateTwistButton();
+  }, 1000);
+}
+
+function showTwistBanner(text, cooldownUntil) {
   const banner = document.getElementById("twist-banner");
   const el = document.getElementById("twist-text");
   if (!banner || !el) return;
   el.textContent = text;
   banner.hidden = false;
+  startTwistCooldown(cooldownUntil || (Date.now() + TWIST_COOLDOWN_MS));
   playSound("twist");
   showToast(`⚡ چالش جدید: ${text}`);
 }
 
 document.getElementById("send-twist-btn")?.addEventListener("click", () => {
+  if (state.usedTwist) {
+    showToast("هر نویسنده در هر مسابقه فقط یک‌بار می‌تواند چالش ناگهانی بزند.");
+    return;
+  }
+  const remainingMs = state.twistCooldownUntil - Date.now();
+  if (remainingMs > 0) {
+    showToast(`تا ${formatMmSs(remainingMs)} دیگر امکان ارسال چالش جدید نیست.`);
+    return;
+  }
   const pool = currentLang === "en" ? TWISTS_EN : TWISTS_FA;
   const text = pool[Math.floor(Math.random() * pool.length)];
-  showTwistBanner(text);
-  sendPeerMessage({ type: "plot_twist", text });
+  const cooldownUntil = Date.now() + TWIST_COOLDOWN_MS;
+  state.usedTwist = true;
+  showTwistBanner(text, cooldownUntil);
+  sendPeerMessage({ type: "plot_twist", text, cooldownUntil });
 });
 
 document.getElementById("dismiss-twist-btn")?.addEventListener("click", () => {

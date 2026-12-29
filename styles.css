@@ -1432,6 +1432,46 @@ body.focus-mode .arena-layout { grid-template-columns: 1fr; max-width: 860px; }
   .gallery-layout { grid-template-columns: 1fr; }
 }
 
+/* Academic Paper Toolbar & Micro-Story Limit Bar */
+.academic-toolbar {
+  background: var(--brand-blue-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-blue) 22%, var(--border));
+}
+
+.academic-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand-blue);
+  margin-inline-end: 0.25rem;
+}
+
+.micro-limit-bar {
+  padding: 0.55rem 1.2rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.micro-limit-bar.ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.micro-limit-bar.over {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .micro-limit-bar.over {
+  color: #f87171;
+}
+
 /* Profile, Achievements & History */
 .auth-actions {
   display: flex;

@@ -1167,8 +1167,10 @@ signupForm.addEventListener("submit", async (e) => {
   const identifier = document.getElementById("signup-identifier").value.trim().toLowerCase();
   const password = document.getElementById("signup-password").value;
 
-  if (!name || !identifier || password.length < 6) {
-    showAuthError("لطفاً همه فیلدها را کامل کن (رمز عبور حداقل ۶ کاراکتر).");
+  const hasUpper = /[A-Z]/.test(password);
+  const hasLower = /[a-z]/.test(password);
+  if (!name || !identifier || password.length < 6 || !hasUpper || !hasLower) {
+    showAuthError("رمز عبور باید حداقل ۶ کاراکتر و شامل یک حرف بزرگ و یک حرف کوچک انگلیسی باشد.");
     return;
   }
 

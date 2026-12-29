@@ -21,12 +21,15 @@ const ACHIEVEMENTS = [
 ];
 
 const STORAGE = {
+  accounts: "hamketab_accounts_v1",
+  currentUser: "hamketab_current_user_v1",
   profile: "hamketab_profile_v1",
   history: "hamketab_history_v1",
   unlockedAch: "hamketab_unlocked_ach_v1"
 };
 
 let selectedAvatar = AVATARS[0];
+let signupAvatar = AVATARS[0];
 
 const state = {
   mode: null, // "host" | "guest" | "demo"
@@ -147,8 +150,40 @@ function setUrlRoomParam(code) {
   } catch {}
 }
 
+function getCurrentUserId() {
+  return localStorage.getItem(STORAGE.currentUser) || "";
+}
+
+function userKey(suffix) {
+  const uid = getCurrentUserId();
+  return uid ? `hamketab_u_${uid}_${suffix}` : `hamketab_guest_${suffix}`;
+}
+
+function loadAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE.accounts) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveAccounts(accounts) {
+  try {
+    localStorage.setItem(STORAGE.accounts, JSON.stringify(accounts));
+  } catch {}
+}
+
+async function hashPassword(password) {
+  if (window.crypto?.subtle) {
+    const data = new TextEncoder().encode(`hamketab:${password}`);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return btoa(unescape(encodeURIComponent(password)));
+}
+
 function roomStorageKey(code) {
-  return `hamketab_room_${code.toUpperCase()}`;
+  return userKey(`room_${code.toUpperCase()}`);
 }
 
 function sumHistoryWords(history) {
@@ -156,25 +191,26 @@ function sumHistoryWords(history) {
 }
 
 function loadProfile() {
-  try {
-    const raw = localStorage.getItem(STORAGE.profile);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  const uid = getCurrentUserId();
+  if (!uid) return null;
+  const accounts = loadAccounts();
+  return accounts[uid] || null;
 }
 
-function saveProfile(profile) {
-  try {
-    localStorage.setItem(STORAGE.profile, JSON.stringify(profile));
-  } catch {}
+function saveProfile(profileUpdates) {
+  const uid = getCurrentUserId();
+  if (!uid) return;
+  const accounts = loadAccounts();
+  if (!accounts[uid]) return;
+  accounts[uid] = { ...accounts[uid], ...profileUpdates, updatedAt: Date.now() };
+  saveAccounts(accounts);
   syncProfileHeaderAndInputs();
   checkAndNotifyAchievements();
 }
 
 function loadHistory() {
   try {
-    const raw = localStorage.getItem(STORAGE.history);
+    const raw = localStorage.getItem(userKey("history"));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -183,7 +219,7 @@ function loadHistory() {
 
 function saveHistory(list) {
   try {
-    localStorage.setItem(STORAGE.history, JSON.stringify(list));
+    localStorage.setItem(userKey("history"), JSON.stringify(list));
   } catch {}
 }
 
@@ -208,18 +244,21 @@ function getRankForWords(totalWords) {
 
 function syncProfileHeaderAndInputs() {
   const profile = loadProfile();
+  const guestActions = document.getElementById("auth-guest-actions");
+  const userActions = document.getElementById("auth-user-actions");
   const navAvatar = document.getElementById("nav-avatar");
   const navName = document.getElementById("nav-profile-name");
+
   if (profile && profile.name) {
+    guestActions.hidden = true;
+    userActions.hidden = false;
     navAvatar.textContent = profile.avatar || "✍️";
     navName.textContent = profile.name;
-    const hostInput = document.getElementById("host-name");
-    const guestInput = document.getElementById("guest-name");
-    if (!hostInput.value) hostInput.value = profile.name;
-    if (!guestInput.value) guestInput.value = profile.name;
+    document.getElementById("host-name").value = profile.name;
+    document.getElementById("guest-name").value = profile.name;
   } else {
-    navAvatar.textContent = "✍️";
-    navName.textContent = "ساخت پروفایل";
+    guestActions.hidden = false;
+    userActions.hidden = true;
   }
 }
 
@@ -228,14 +267,14 @@ function checkAndNotifyAchievements() {
   const history = loadHistory();
   let prevUnlocked = [];
   try {
-    prevUnlocked = JSON.parse(localStorage.getItem(STORAGE.unlockedAch) || "[]");
+    prevUnlocked = JSON.parse(localStorage.getItem(userKey("ach")) || "[]");
   } catch {}
 
   const nowUnlocked = ACHIEVEMENTS.filter((a) => a.check(profile, history)).map((a) => a.id);
   const newly = nowUnlocked.filter((id) => !prevUnlocked.includes(id));
 
   if (newly.length > 0) {
-    try { localStorage.setItem(STORAGE.unlockedAch, JSON.stringify(nowUnlocked)); } catch {}
+    try { localStorage.setItem(userKey("ach"), JSON.stringify(nowUnlocked)); } catch {}
     const first = ACHIEVEMENTS.find((a) => a.id === newly[0]);
     if (first) showToast(`🎉 اچیومنت جدید باز شد: ${first.icon} ${first.title}`);
   }
@@ -358,7 +397,7 @@ function saveRoomSession(statusOverride) {
       updatedAt: Date.now()
     };
     localStorage.setItem(roomStorageKey(state.roomCode), JSON.stringify(snapshot));
-    localStorage.setItem("hamketab_last_room", state.roomCode);
+    localStorage.setItem(userKey("last_room"), state.roomCode);
     upsertHistoryRecord(snapshot);
   } catch {}
 }
@@ -375,7 +414,7 @@ function loadRoomSession(code) {
 function renderResumeBanner() {
   const banner = document.getElementById("resume-banner");
   const info = document.getElementById("resume-banner-info");
-  const lastCode = localStorage.getItem("hamketab_last_room");
+  const lastCode = localStorage.getItem(userKey("last_room"));
   const saved = lastCode ? loadRoomSession(lastCode) : null;
   if (!saved) {
     banner.hidden = true;
@@ -796,14 +835,162 @@ document.getElementById("copy-link-btn").addEventListener("click", () => copyRoo
 document.getElementById("arena-copy-link-btn").addEventListener("click", () => copyRoomLink());
 
 document.getElementById("resume-last-btn").addEventListener("click", () => {
-  const lastCode = localStorage.getItem("hamketab_last_room");
+  const lastCode = localStorage.getItem(userKey("last_room"));
   if (lastCode) resumeSavedRoom(lastCode);
 });
 
 document.getElementById("open-history-btn").addEventListener("click", () => {
+  if (!loadProfile()) {
+    openAuthModal("login");
+    return;
+  }
   renderProfileView();
   showView("profile");
 });
+
+// Auth Modal (Login / Sign Up)
+const authModal = document.getElementById("auth-modal");
+const loginForm = document.getElementById("login-form");
+const signupForm = document.getElementById("signup-form");
+const authErrorEl = document.getElementById("auth-error");
+
+function renderSignupAvatarPicker() {
+  const picker = document.getElementById("signup-avatar-picker");
+  picker.innerHTML = "";
+  for (const av of AVATARS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `avatar-opt ${av === signupAvatar ? "selected" : ""}`;
+    btn.textContent = av;
+    btn.addEventListener("click", () => {
+      signupAvatar = av;
+      picker.querySelectorAll(".avatar-opt").forEach((el) => el.classList.toggle("selected", el.textContent === av));
+    });
+    picker.appendChild(btn);
+  }
+}
+
+function switchAuthTab(tab) {
+  const isLogin = tab === "login";
+  document.getElementById("tab-login").classList.toggle("active", isLogin);
+  document.getElementById("tab-signup").classList.toggle("active", !isLogin);
+  document.getElementById("tab-login").setAttribute("aria-selected", String(isLogin));
+  document.getElementById("tab-signup").setAttribute("aria-selected", String(!isLogin));
+  loginForm.hidden = !isLogin;
+  signupForm.hidden = isLogin;
+  authErrorEl.hidden = true;
+  document.getElementById("auth-modal-title").textContent = isLogin ? "ورود به حساب همکتاب" : "ثبت‌نام نویسنده جدید";
+  document.getElementById("auth-modal-sub").textContent = isLogin
+    ? "برای دسترسی به پروفایل، تاریخچه کتاب‌ها و اچیومنت‌ها وارد شو."
+    : "حساب خودت را بساز تا همه کتاب‌ها، مسابقات و اچیومنت‌هایت ذخیره شوند.";
+  if (!isLogin) renderSignupAvatarPicker();
+}
+
+function openAuthModal(tab = "login") {
+  switchAuthTab(tab);
+  if (!authModal.open) authModal.showModal();
+}
+
+function showAuthError(msg) {
+  authErrorEl.textContent = msg;
+  authErrorEl.hidden = false;
+}
+
+document.getElementById("open-login-btn").addEventListener("click", () => openAuthModal("login"));
+document.getElementById("open-signup-btn").addEventListener("click", () => openAuthModal("signup"));
+document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
+document.getElementById("tab-signup").addEventListener("click", () => switchAuthTab("signup"));
+document.getElementById("auth-close-btn").addEventListener("click", () => authModal.close());
+authModal.addEventListener("click", (e) => {
+  if (e.target === authModal) authModal.close();
+});
+
+signupForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("signup-name").value.trim();
+  const identifier = document.getElementById("signup-identifier").value.trim().toLowerCase();
+  const password = document.getElementById("signup-password").value;
+
+  if (!name || !identifier || password.length < 6) {
+    showAuthError("لطفاً همه فیلدها را کامل کن (رمز عبور حداقل ۶ کاراکتر).");
+    return;
+  }
+
+  const accounts = loadAccounts();
+  if (accounts[identifier]) {
+    showAuthError("این نام کاربری یا ایمیل قبلاً ثبت شده است. از تب «ورود» وارد شو.");
+    return;
+  }
+
+  const passHash = await hashPassword(password);
+  accounts[identifier] = {
+    id: identifier,
+    name,
+    bio: "",
+    avatar: signupAvatar,
+    passHash,
+    createdAt: Date.now()
+  };
+  saveAccounts(accounts);
+  localStorage.setItem(STORAGE.currentUser, identifier);
+  signupForm.reset();
+  authModal.close();
+  syncProfileHeaderAndInputs();
+  renderResumeBanner();
+  checkAndNotifyAchievements();
+  showToast(`خوش اومدی ${name}! حسابت با موفقیت ساخته شد.`);
+});
+
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const identifier = document.getElementById("login-identifier").value.trim().toLowerCase();
+  const password = document.getElementById("login-password").value;
+
+  const accounts = loadAccounts();
+  const acc = accounts[identifier];
+  if (!acc) {
+    showAuthError("حسابی با این نام کاربری یا ایمیل پیدا نشد.");
+    return;
+  }
+
+  const passHash = await hashPassword(password);
+  if (acc.passHash !== passHash) {
+    showAuthError("رمز عبور اشتباه است.");
+    return;
+  }
+
+  localStorage.setItem(STORAGE.currentUser, identifier);
+  loginForm.reset();
+  authModal.close();
+  syncProfileHeaderAndInputs();
+  renderResumeBanner();
+  showToast(`خوش برگشتی ${acc.name}!`);
+});
+
+function logoutAccount() {
+  localStorage.removeItem(STORAGE.currentUser);
+  document.getElementById("host-name").value = "";
+  document.getElementById("guest-name").value = "";
+  syncProfileHeaderAndInputs();
+  leaveToLobby();
+  showToast("از حساب کاربری خارج شدی.");
+}
+
+document.getElementById("logout-nav-btn").addEventListener("click", () => {
+  if (state.roomCode && state.mode !== "demo") {
+    openConfirmModal({
+      title: "خروج از حساب کاربری",
+      message: "اتاق فعلی در تاریخچه حسابت ذخیره شده است. مطمئنی می‌خواهی خارج شوی؟",
+      okLabel: "بله، خروج از حساب",
+      showRoomLink: true,
+      onConfirm: logoutAccount
+    });
+    return;
+  }
+  logoutAccount();
+});
+
+document.getElementById("profile-logout-btn").addEventListener("click", logoutAccount);
 
 document.getElementById("profile-nav-btn").addEventListener("click", () => {
   if (state.roomCode && state.mode !== "demo") {
@@ -865,8 +1052,8 @@ document.getElementById("history-list").addEventListener("click", (e) => {
     const filtered = loadHistory().filter((h) => h.roomCode !== code);
     saveHistory(filtered);
     try { localStorage.removeItem(roomStorageKey(code)); } catch {}
-    if (localStorage.getItem("hamketab_last_room") === code) {
-      localStorage.setItem("hamketab_last_room", filtered[0]?.roomCode || "");
+    if (localStorage.getItem(userKey("last_room")) === code) {
+      localStorage.setItem(userKey("last_room"), filtered[0]?.roomCode || "");
     }
     renderProfileView();
     showToast("از تاریخچه حذف شد.");

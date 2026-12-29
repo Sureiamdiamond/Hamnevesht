@@ -68,9 +68,12 @@ async function apiRequest(action, body = null) {
 const state = {
   mode: null, // "host" | "guest" | "demo"
   roomCode: "",
+  myPlayerId: "",
   myName: "",
   oppName: "",
   oppConnected: false,
+  maxPlayers: 4,
+  players: [], // [{ id, name, avatar, words, isTyping, isHost, connected }]
   selectedTopic: TOPICS[0].title,
   wordGoal: 500,
   durationMin: 15,
@@ -90,10 +93,44 @@ const state = {
   demoInterval: null
 };
 
-// Networking (PeerJS P2P + BroadcastChannel fallback for same-browser tabs)
+// Networking (PeerJS P2P Star Topology for 2-4 players + BroadcastChannel fallback)
 let peer = null;
-let conn = null;
+let conn = null; // guest -> host connection
+let hostConnections = new Map(); // host -> Map<peerId, DataConnection>
 let bc = null;
+
+function makePlayerId() {
+  return "p_" + Math.random().toString(36).slice(2, 9);
+}
+
+function getMyAvatar() {
+  return loadProfile()?.avatar || "✍️";
+}
+
+function getOpponents() {
+  return state.players.filter((p) => p.id !== state.myPlayerId);
+}
+
+function upsertPlayer(playerObj) {
+  const idx = state.players.findIndex((p) => p.id === playerObj.id);
+  if (idx >= 0) {
+    state.players[idx] = { ...state.players[idx], ...playerObj };
+  } else {
+    state.players.push({
+      id: playerObj.id,
+      name: playerObj.name || "نویسنده",
+      avatar: playerObj.avatar || "✍️",
+      words: Number(playerObj.words) || 0,
+      isTyping: Boolean(playerObj.isTyping),
+      isHost: Boolean(playerObj.isHost),
+      connected: playerObj.connected !== false
+    });
+  }
+  const opps = getOpponents().filter((p) => p.connected);
+  state.oppConnected = opps.length > 0;
+  state.oppName = opps.map((p) => p.name).join("، ") || state.oppName;
+  state.oppWords = opps.reduce((max, p) => Math.max(max, p.words || 0), 0);
+}
 
 // DOM Elements
 const viewLobby = document.getElementById("view-lobby");
@@ -517,24 +554,38 @@ function connectAsHost() {
   });
 
   peer.on("connection", (incomingConn) => {
-    conn = incomingConn;
-    conn.on("data", handleIncomingMessage);
-    conn.on("open", () => {
-      sendPeerMessage({
-        type: "room_sync",
-        hostName: state.myName,
-        topic: state.selectedTopic,
-        wordGoal: state.wordGoal,
-        durationMin: state.durationMin,
-        matchStarted: state.matchStarted,
-        endTime: state.endTime,
-        wordCount: state.myWords
+    const activeCount = state.players.filter((p) => p.connected).length;
+    if (activeCount >= state.maxPlayers) {
+      incomingConn.on("open", () => {
+        try { incomingConn.send({ type: "room_full", maxPlayers: state.maxPlayers }); } catch {}
+        setTimeout(() => { try { incomingConn.close(); } catch {} }, 300);
       });
+      return;
+    }
+
+    hostConnections.set(incomingConn.peer, incomingConn);
+    incomingConn.on("data", (data) => {
+      if (data && data.playerId) {
+        incomingConn._playerId = data.playerId;
+      }
+      handleIncomingMessage(data);
     });
-    conn.on("close", () => {
-      state.oppConnected = false;
-      updatePlayersUI();
-      showToast("اتصال رقیب قطع شد (با لینک اتاق می‌تواند برگردد).");
+    incomingConn.on("open", () => {
+      broadcastRoomSync();
+    });
+    incomingConn.on("close", () => {
+      hostConnections.delete(incomingConn.peer);
+      if (incomingConn._playerId) {
+        const p = state.players.find((pl) => pl.id === incomingConn._playerId);
+        if (p) {
+          p.connected = false;
+          p.isTyping = false;
+          showToast(`${p.name} از اتاق خارج شد.`);
+        }
+        broadcastRoomSync();
+        updatePlayersUI();
+        if (state.matchStarted) updateOpponentUI();
+      }
     });
   });
 
@@ -545,7 +596,13 @@ function connectAsHost() {
 
 function connectAsGuest() {
   setupBroadcastChannel(state.roomCode);
-  sendPeerMessage({ type: "guest_hello", guestName: state.myName, wordCount: state.myWords });
+  sendPeerMessage({
+    type: "guest_hello",
+    playerId: state.myPlayerId,
+    guestName: state.myName,
+    avatar: getMyAvatar(),
+    wordCount: state.myWords
+  });
   if (typeof Peer === "undefined") return;
 
   setConnectionPill("در حال اتصال به اتاق...");
@@ -555,18 +612,39 @@ function connectAsGuest() {
     conn = peer.connect(peerIdForRoom(state.roomCode), { reliable: true });
     conn.on("open", () => {
       setConnectionPill(`متصل به ${state.roomCode}`);
-      sendPeerMessage({ type: "guest_hello", guestName: state.myName, wordCount: state.myWords });
+      sendPeerMessage({
+        type: "guest_hello",
+        playerId: state.myPlayerId,
+        guestName: state.myName,
+        avatar: getMyAvatar(),
+        wordCount: state.myWords
+      });
     });
     conn.on("data", handleIncomingMessage);
     conn.on("close", () => {
       state.oppConnected = false;
       updatePlayersUI();
-      showToast("اتصال با میزبان قطع شد (با لینک اتاق می‌توانید ادامه دهید).");
+      showToast("اتصال با میزبان قطع شد.");
     });
   });
 
   peer.on("error", () => {
     setConnectionPill(`اتاق ${state.roomCode} (در انتظار میزبان)`);
+  });
+}
+
+function broadcastRoomSync() {
+  if (state.mode !== "host") return;
+  sendPeerMessage({
+    type: "room_sync",
+    hostName: state.myName,
+    topic: state.selectedTopic,
+    wordGoal: state.wordGoal,
+    durationMin: state.durationMin,
+    maxPlayers: state.maxPlayers,
+    matchStarted: state.matchStarted,
+    endTime: state.endTime,
+    players: state.players
   });
 }
 
@@ -577,9 +655,11 @@ function resumeSavedRoom(code) {
   cleanupNetwork();
   state.mode = saved.mode;
   state.roomCode = saved.roomCode;
+  state.myPlayerId = state.mode === "host" ? "host" : makePlayerId();
   state.myName = saved.myName;
   state.oppName = saved.oppName || "";
   state.oppConnected = false;
+  state.maxPlayers = saved.maxPlayers || 4;
   state.selectedTopic = saved.selectedTopic || TOPICS[0].title;
   state.wordGoal = saved.wordGoal || 500;
   state.durationMin = saved.durationMin || 15;
@@ -592,6 +672,15 @@ function resumeSavedRoom(code) {
   state.activeChapterId = saved.activeChapterId || state.chapters[0].id;
   state.oppWords = saved.oppWords || 0;
   state.myWords = getTotalWords();
+  state.players = [{
+    id: state.myPlayerId,
+    name: state.myName,
+    avatar: getMyAvatar(),
+    words: state.myWords,
+    isTyping: false,
+    isHost: state.mode === "host",
+    connected: true
+  }];
 
   setUrlRoomParam(state.roomCode);
   if (state.mode === "host") connectAsHost();
@@ -602,6 +691,7 @@ function resumeSavedRoom(code) {
     showToast(`به اتاق ${state.roomCode} برگشتی! متنت بازیابی شد.`);
   } else {
     enterRoomUI();
+    document.getElementById("setting-max-players").value = String(state.maxPlayers);
     document.getElementById("setting-word-goal").value = String(state.wordGoal);
     document.getElementById("setting-duration").value = String(state.durationMin);
     showToast(`به اتاق ${state.roomCode} برگشتی!`);
@@ -609,10 +699,16 @@ function resumeSavedRoom(code) {
   return true;
 }
 
-// Send message over PeerJS and/or BroadcastChannel
+// Send message over PeerJS (Host broadcasts to all guests; Guest sends to Host) and/or BroadcastChannel
 function sendPeerMessage(payload) {
-  const msg = { ...payload, sender: state.mode, ts: Date.now() };
-  if (conn && conn.open) {
+  const msg = { ...payload, senderId: state.myPlayerId, sender: state.mode, ts: Date.now() };
+  if (state.mode === "host") {
+    for (const c of hostConnections.values()) {
+      if (c && c.open) {
+        try { c.send(msg); } catch {}
+      }
+    }
+  } else if (conn && conn.open) {
     try { conn.send(msg); } catch {}
   }
   if (bc) {
@@ -626,12 +722,16 @@ function setupBroadcastChannel(code) {
   bc = new BroadcastChannel(`hamketab-room-${code}`);
   bc.onmessage = (event) => {
     const data = event.data;
-    if (!data || data.sender === state.mode) return;
+    if (!data || data.senderId === state.myPlayerId) return;
     handleIncomingMessage(data);
   };
 }
 
 function cleanupNetwork() {
+  for (const c of hostConnections.values()) {
+    try { c.close(); } catch {}
+  }
+  hostConnections.clear();
   if (conn) { try { conn.close(); } catch {} conn = null; }
   if (peer) { try { peer.destroy(); } catch {} peer = null; }
   if (bc) { try { bc.close(); } catch {} bc = null; }
@@ -647,9 +747,11 @@ document.getElementById("create-room-form").addEventListener("submit", (e) => {
 
   cleanupNetwork();
   state.mode = "host";
+  state.myPlayerId = "host";
   state.myName = name;
   state.oppName = "";
   state.oppConnected = false;
+  state.maxPlayers = 4;
   state.roomCode = generateRoomCode();
   state.matchStarted = false;
   state.endTime = null;
@@ -657,12 +759,21 @@ document.getElementById("create-room-form").addEventListener("submit", (e) => {
   state.activeChapterId = 1;
   state.myWords = 0;
   state.oppWords = 0;
+  state.players = [{
+    id: "host",
+    name,
+    avatar: getMyAvatar(),
+    words: 0,
+    isTyping: false,
+    isHost: true,
+    connected: true
+  }];
 
   setUrlRoomParam(state.roomCode);
   saveRoomSession();
   enterRoomUI();
   connectAsHost();
-  showToast("اتاق ساخته شد! لینک اتاق را کپی کن تا بعداً هم بتوانی برگردی.");
+  showToast("اتاق ساخته شد! تا ۴ نفر می‌توانند با کد اتاق وارد شوند.");
 });
 
 // Join Room (Guest)
@@ -672,7 +783,6 @@ document.getElementById("join-room-form").addEventListener("submit", (e) => {
   const code = normalizeCode(document.getElementById("join-code").value);
   if (!name || !code) return;
 
-  // If this user was already in this room, restore their saved session
   const existing = loadRoomSession(code);
   if (existing && existing.myName === name) {
     resumeSavedRoom(code);
@@ -681,16 +791,27 @@ document.getElementById("join-room-form").addEventListener("submit", (e) => {
 
   cleanupNetwork();
   state.mode = "guest";
+  state.myPlayerId = makePlayerId();
   state.myName = name;
   state.roomCode = code;
-  state.oppName = "در حال اتصال به میزبان...";
+  state.oppName = "";
   state.oppConnected = false;
+  state.maxPlayers = 4;
   state.matchStarted = false;
   state.endTime = null;
   state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
   state.activeChapterId = 1;
   state.myWords = 0;
   state.oppWords = 0;
+  state.players = [{
+    id: state.myPlayerId,
+    name,
+    avatar: getMyAvatar(),
+    words: 0,
+    isTyping: false,
+    isHost: false,
+    connected: true
+  }];
 
   setUrlRoomParam(state.roomCode);
   saveRoomSession();
@@ -698,55 +819,77 @@ document.getElementById("join-room-form").addEventListener("submit", (e) => {
   connectAsGuest();
 });
 
-// Demo Mode (Practice vs Simulated Opponent)
+// Demo Mode (3-Player Race: You + 2 Simulated Writers)
 document.getElementById("start-demo-btn").addEventListener("click", () => {
   cleanupNetwork();
   state.mode = "demo";
+  state.myPlayerId = "host";
   state.myName = document.getElementById("host-name").value.trim() || "شما";
-  state.oppName = "نیما (رقیب آزمایشی)";
+  state.oppName = "نیما، سارا";
   state.oppConnected = true;
+  state.maxPlayers = 3;
   state.roomCode = "DEMO-01";
   state.matchStarted = false;
+  state.players = [
+    { id: "host", name: state.myName, avatar: getMyAvatar(), words: 0, isTyping: false, isHost: true, connected: true },
+    { id: "bot_1", name: "نیما (آزمایشی)", avatar: "🦉", words: 0, isTyping: false, isHost: false, connected: true },
+    { id: "bot_2", name: "سارا (آزمایشی)", avatar: "🌙", words: 0, isTyping: false, isHost: false, connected: true }
+  ];
 
   enterRoomUI();
-  setConnectionPill("حالت آزمایشی");
-  showToast("موضوع و زمان را انتخاب کن و مسابقه آزمایشی را شروع کن!");
+  document.getElementById("setting-max-players").value = "3";
+  setConnectionPill("حالت آزمایشی (۳ نفره)");
+  showToast("موضوع و زمان را انتخاب کن و مسابقه ۳ نفره آزمایشی را شروع کن!");
 });
 
 // Incoming P2P / Broadcast Messages
 function handleIncomingMessage(msg) {
   switch (msg.type) {
+    case "room_full":
+      showToast(`ظرفیت اتاق (${msg.maxPlayers || 4} نفر) تکمیل است.`);
+      leaveToLobby();
+      break;
+
     case "guest_hello":
       if (state.mode === "host") {
-        state.oppName = msg.guestName || "رقیب";
-        state.oppConnected = true;
-        if (typeof msg.wordCount === "number") state.oppWords = msg.wordCount;
+        const pid = msg.playerId || makePlayerId();
+        const activeCount = state.players.filter((p) => p.connected && p.id !== pid).length;
+        if (activeCount >= state.maxPlayers) {
+          sendPeerMessage({ type: "room_full", maxPlayers: state.maxPlayers });
+          return;
+        }
+        upsertPlayer({
+          id: pid,
+          name: msg.guestName || "نویسنده",
+          avatar: msg.avatar || "📖",
+          words: Number(msg.wordCount) || 0,
+          isTyping: false,
+          isHost: false,
+          connected: true
+        });
         saveRoomSession();
         updatePlayersUI();
         if (state.matchStarted) updateOpponentUI();
-        showToast(`${state.oppName} به اتاق وصل شد!`);
-        sendPeerMessage({
-          type: "room_sync",
-          hostName: state.myName,
-          topic: state.selectedTopic,
-          wordGoal: state.wordGoal,
-          durationMin: state.durationMin,
-          matchStarted: state.matchStarted,
-          endTime: state.endTime,
-          wordCount: state.myWords
-        });
+        showToast(`${msg.guestName || "نویسنده جدید"} وارد اتاق شد!`);
+        broadcastRoomSync();
       }
       break;
 
     case "room_sync":
       if (state.mode === "guest") {
-        state.oppName = msg.hostName || "میزبان";
-        state.oppConnected = true;
         state.selectedTopic = msg.topic || state.selectedTopic;
         state.wordGoal = msg.wordGoal || state.wordGoal;
         state.durationMin = msg.durationMin || state.durationMin;
-        if (typeof msg.wordCount === "number") state.oppWords = msg.wordCount;
+        state.maxPlayers = msg.maxPlayers || state.maxPlayers;
         if (msg.endTime) state.endTime = msg.endTime;
+        if (Array.isArray(msg.players) && msg.players.length > 0) {
+          state.players = msg.players;
+          const opps = getOpponents().filter((p) => p.connected);
+          state.oppConnected = opps.length > 0;
+          state.oppName = opps.map((p) => p.name).join("، ");
+          state.oppWords = opps.reduce((m, p) => Math.max(m, p.words || 0), 0);
+        }
+        document.getElementById("setting-max-players").value = String(state.maxPlayers);
         document.getElementById("setting-word-goal").value = String(state.wordGoal);
         document.getElementById("setting-duration").value = String(state.durationMin);
         saveRoomSession();
@@ -766,23 +909,39 @@ function handleIncomingMessage(msg) {
       state.wordGoal = msg.wordGoal || state.wordGoal;
       state.durationMin = msg.durationMin || state.durationMin;
       state.endTime = msg.endTime || (Date.now() + state.durationMin * 60 * 1000);
+      if (Array.isArray(msg.players)) state.players = msg.players;
       launchArena(false);
       break;
 
-    case "status_update":
-      state.oppWords = Number(msg.wordCount) || 0;
-      state.oppTyping = Boolean(msg.isTyping);
-      updateOpponentUI();
-      break;
-
-    case "finish_match":
-      if (typeof msg.wordCount === "number") {
-        state.oppWords = msg.wordCount;
+    case "status_update": {
+      const pid = msg.playerId || msg.senderId;
+      if (pid && pid !== state.myPlayerId) {
+        upsertPlayer({
+          id: pid,
+          words: Number(msg.wordCount) || 0,
+          isTyping: Boolean(msg.isTyping),
+          connected: true
+        });
+        updateOpponentUI();
+        if (state.mode === "host") {
+          broadcastRoomSync();
+        }
       }
-      state.oppTyping = false;
-      updateOpponentUI();
-      openResultModal("رقیب پایان مسابقه را اعلام کرد!");
       break;
+    }
+
+    case "finish_match": {
+      const pid = msg.playerId || msg.senderId;
+      if (pid && typeof msg.wordCount === "number") {
+        upsertPlayer({ id: pid, words: msg.wordCount, isTyping: false });
+      }
+      if (state.mode === "host") {
+        broadcastRoomSync();
+      }
+      updateOpponentUI();
+      openResultModal("پایان مسابقه اعلام شد!");
+      break;
+    }
   }
 }
 
@@ -790,52 +949,66 @@ function handleIncomingMessage(msg) {
 function enterRoomUI() {
   showView("room");
   document.getElementById("display-room-code").textContent = state.roomCode;
+  document.getElementById("setting-max-players").value = String(state.maxPlayers);
   renderTopics();
   updatePlayersUI();
 
   const isGuest = state.mode === "guest";
+  document.getElementById("setting-max-players").disabled = isGuest;
   document.getElementById("setting-word-goal").disabled = isGuest;
   document.getElementById("setting-duration").disabled = isGuest;
   document.getElementById("custom-topic-input").disabled = isGuest;
   document.getElementById("apply-custom-topic-btn").disabled = isGuest;
   document.getElementById("topic-sync-hint").textContent = isGuest
     ? "میزبان در حال انتخاب موضوع و تنظیمات مسابقه است..."
-    : "انتخاب موضوع به‌صورت زنده برای هر دو نفر نمایش داده می‌شود";
+    : "انتخاب موضوع به‌صورت زنده برای همه اعضای اتاق نمایش داده می‌شود";
 }
 
 function updatePlayersUI() {
-  const hostNameEl = document.getElementById("room-host-name");
-  const guestNameEl = document.getElementById("room-guest-name");
-  const guestSubEl = document.getElementById("room-guest-sub");
-  const guestCard = document.getElementById("player-guest-card");
-  const guestDot = document.getElementById("guest-dot");
+  const grid = document.getElementById("room-players-grid");
   const startBtn = document.getElementById("start-match-btn");
+  if (!grid) return;
+
+  const connectedPlayers = state.players.filter((p) => p.connected);
+  grid.innerHTML = "";
+
+  for (let i = 0; i < state.maxPlayers; i++) {
+    const p = connectedPlayers[i];
+    const card = document.createElement("div");
+    if (p) {
+      const isMe = p.id === state.myPlayerId;
+      card.className = "player-card connected";
+      card.innerHTML = `
+        <span class="dot online"></span>
+        <div class="player-avatar-sm">${p.avatar || "✍️"}</div>
+        <div>
+          <strong>${p.name}${isMe ? " (شما)" : ""}</strong>
+          <small>${p.isHost ? "میزبان اتاق" : "عضو آماده مسابقه"}</small>
+        </div>
+      `;
+    } else {
+      card.className = "player-card waiting";
+      card.innerHTML = `
+        <span class="dot"></span>
+        <div class="player-avatar-sm">➕</div>
+        <div>
+          <strong>جایگاه نویسنده ${i + 1}</strong>
+          <small>در انتظار پیوستن با کد اتاق...</small>
+        </div>
+      `;
+    }
+    grid.appendChild(card);
+  }
 
   if (state.mode === "host" || state.mode === "demo") {
-    hostNameEl.textContent = state.myName;
-    if (state.oppConnected) {
-      guestNameEl.textContent = state.oppName;
-      guestSubEl.textContent = "آماده برای شروع مسابقه";
-      guestCard.classList.add("connected");
-      guestDot.classList.add("online");
-      startBtn.disabled = false;
-      startBtn.textContent = "شروع مسابقه نوشتن!";
-    } else {
-      guestNameEl.textContent = "در انتظار پیوستن رقیب...";
-      guestSubEl.textContent = "کد یا لینک اتاق را برای دوستت بفرست";
-      guestCard.classList.remove("connected");
-      guestDot.classList.remove("online");
-      startBtn.disabled = true;
-      startBtn.textContent = "در انتظار ورود رقیب...";
-    }
+    const canStart = connectedPlayers.length >= 2;
+    startBtn.disabled = !canStart;
+    startBtn.textContent = canStart
+      ? `شروع مسابقه (${connectedPlayers.length} نفر)!`
+      : "حداقل ۲ نفر برای شروع لازم است...";
   } else {
-    hostNameEl.textContent = state.oppConnected ? state.oppName : "در حال اتصال به میزبان...";
-    guestNameEl.textContent = state.myName;
-    guestSubEl.textContent = state.oppConnected ? "متصل به اتاق" : "در حال برقراری ارتباط...";
-    guestCard.classList.toggle("connected", state.oppConnected);
-    guestDot.classList.toggle("online", state.oppConnected);
     startBtn.disabled = true;
-    startBtn.textContent = "در انتظار شروع مسابقه توسط میزبان...";
+    startBtn.textContent = `در انتظار شروع مسابقه توسط میزبان (${connectedPlayers.length}/${state.maxPlayers} نفر)...`;
   }
 }
 
@@ -859,17 +1032,14 @@ function renderTopics() {
 
 function syncRoomSettings() {
   saveRoomSession();
-  if (state.mode !== "host") return;
-  sendPeerMessage({
-    type: "room_sync",
-    hostName: state.myName,
-    topic: state.selectedTopic,
-    wordGoal: state.wordGoal,
-    durationMin: state.durationMin,
-    matchStarted: state.matchStarted,
-    endTime: state.endTime
-  });
+  broadcastRoomSync();
 }
+
+document.getElementById("setting-max-players").addEventListener("change", (e) => {
+  state.maxPlayers = Number(e.target.value);
+  updatePlayersUI();
+  syncRoomSettings();
+});
 
 document.getElementById("apply-custom-topic-btn").addEventListener("click", () => {
   const input = document.getElementById("custom-topic-input");
@@ -1252,7 +1422,8 @@ document.getElementById("start-match-btn").addEventListener("click", () => {
       topic: state.selectedTopic,
       wordGoal: state.wordGoal,
       durationMin: state.durationMin,
-      endTime: state.endTime
+      endTime: state.endTime,
+      players: state.players
     });
   }
   launchArena(false);
@@ -1273,12 +1444,12 @@ function launchArena(isResume = false) {
     state.bookTitle = state.selectedTopic;
     state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
     state.activeChapterId = 1;
+    state.players.forEach((p) => { p.words = 0; p.isTyping = false; });
   }
 
   saveRoomSession();
   showView("arena");
   document.getElementById("arena-topic-title").textContent = state.selectedTopic;
-  document.getElementById("opp-name-display").textContent = state.oppName || "رقیب";
   document.getElementById("stat-goal").textContent = String(state.wordGoal);
   document.getElementById("book-title-input").value = state.bookTitle;
 
@@ -1332,16 +1503,19 @@ function renderTimer() {
 
 function startDemoOpponent() {
   clearInterval(state.demoInterval);
-  let burst = true;
+  const bots = state.players.filter((p) => p.id !== state.myPlayerId);
+  bots.forEach((b) => { b._burst = true; });
   state.demoInterval = setInterval(() => {
     if (!state.matchStarted) return;
-    if (Math.random() < 0.28) burst = !burst;
-    state.oppTyping = burst;
-    if (burst && state.oppWords < state.wordGoal + 80) {
-      state.oppWords += Math.floor(Math.random() * 4) + 1;
+    for (const bot of bots) {
+      if (Math.random() < 0.3) bot._burst = !bot._burst;
+      bot.isTyping = bot._burst;
+      if (bot._burst && bot.words < state.wordGoal + 80) {
+        bot.words += Math.floor(Math.random() * 4) + 1;
+      }
     }
     updateOpponentUI();
-  }, 1400);
+  }, 1350);
 }
 
 // Chapters
@@ -1412,9 +1586,23 @@ editorEl.addEventListener("input", () => {
 
 function broadcastTypingStatus(isTyping) {
   state.isTyping = isTyping;
-  if (state.mode === "host" || state.mode === "guest") {
+  upsertPlayer({
+    id: state.myPlayerId,
+    name: state.myName,
+    avatar: getMyAvatar(),
+    words: state.myWords,
+    isTyping,
+    isHost: state.mode === "host",
+    connected: true
+  });
+  updateOpponentUI();
+
+  if (state.mode === "host") {
+    broadcastRoomSync();
+  } else if (state.mode === "guest") {
     sendPeerMessage({
       type: "status_update",
+      playerId: state.myPlayerId,
       isTyping,
       wordCount: state.myWords
     });
@@ -1433,35 +1621,74 @@ function updateEditorStats() {
   document.getElementById("stat-paras").textContent = String(paras);
   document.getElementById("stat-readtime").textContent = state.myWords === 0 ? "0" : String(readMin);
 
+  upsertPlayer({
+    id: state.myPlayerId,
+    name: state.myName,
+    avatar: getMyAvatar(),
+    words: state.myWords,
+    isTyping: state.isTyping,
+    isHost: state.mode === "host",
+    connected: true
+  });
   updateOpponentUI();
 }
 
 function updateOpponentUI() {
-  const badge = document.getElementById("opp-typing-badge");
-  const typingText = document.getElementById("opp-typing-text");
-  badge.classList.toggle("active", state.oppTyping);
-  badge.classList.toggle("idle", !state.oppTyping);
-  typingText.textContent = state.oppTyping ? "در حال نوشتن..." : "متوقف / در حال فکر کردن";
-
-  document.getElementById("opp-words-display").textContent = String(state.oppWords);
-  document.getElementById("my-words-mini").textContent = String(state.myWords);
-
-  const oppPct = Math.min(100, Math.round((state.oppWords / state.wordGoal) * 100));
-  const myPct = Math.min(100, Math.round((state.myWords / state.wordGoal) * 100));
-
-  document.getElementById("opp-percent-display").textContent = `${oppPct}%`;
-  document.getElementById("my-percent-display").textContent = `${myPct}%`;
-  document.getElementById("opp-progress-fill").style.width = `${oppPct}%`;
-  document.getElementById("my-progress-fill").style.width = `${myPct}%`;
-
+  const listEl = document.getElementById("arena-leaderboard");
+  const countEl = document.getElementById("arena-player-count");
   const leadEl = document.getElementById("lead-indicator");
-  const diff = state.myWords - state.oppWords;
-  if (diff > 0) {
-    leadEl.textContent = `آفرین! ${diff} کلمه از رقیب جلوتری`;
-  } else if (diff < 0) {
-    leadEl.textContent = `رقیب ${Math.abs(diff)} کلمه جلوتر است — سرعتت را بیشتر کن!`;
+  if (!listEl) return;
+
+  const sorted = [...state.players].sort((a, b) => (b.words || 0) - (a.words || 0));
+  if (countEl) countEl.textContent = String(sorted.length);
+
+  const medals = ["🥇", "🥈", "🥉", "۴"];
+  listEl.innerHTML = "";
+
+  sorted.forEach((p, idx) => {
+    const isMe = p.id === state.myPlayerId;
+    const pct = Math.min(100, Math.round(((p.words || 0) / state.wordGoal) * 100));
+    const typingHtml = p.isTyping
+      ? `<span class="typing-inline">در حال نوشتن <span class="typing-dots"><span></span><span></span><span></span></span></span>`
+      : `<span>${p.connected ? "در حال فکر کردن..." : "آفلاین"}</span>`;
+
+    const row = document.createElement("div");
+    row.className = `lb-row ${isMe ? "is-me" : ""}`;
+    row.innerHTML = `
+      <div class="lb-top">
+        <div class="lb-identity">
+          <span class="lb-rank">${medals[idx] || idx + 1}</span>
+          <span>${p.avatar || "✍️"}</span>
+          <span class="lb-name">${p.name}${isMe ? " (شما)" : ""}</span>
+        </div>
+        <span class="lb-words">${p.words || 0} کلمه</span>
+      </div>
+      <div class="lb-sub">
+        ${typingHtml}
+        <span>${pct}%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill ${isMe ? "my-fill" : "opponent-fill"}" style="width: ${pct}%"></div>
+      </div>
+    `;
+    listEl.appendChild(row);
+  });
+
+  const myRank = sorted.findIndex((p) => p.id === state.myPlayerId);
+  if (sorted.length < 2 || myRank < 0) {
+    leadEl.textContent = "شروع کن به نوشتن!";
+    return;
+  }
+  if (myRank === 0) {
+    const second = sorted[1];
+    const diff = (sorted[0].words || 0) - (second.words || 0);
+    leadEl.textContent = diff > 0
+      ? `🥇 صدر جدول مال توست! ${diff} کلمه جلوتر از ${second.name}`
+      : "شانه به شانه در صدر جدول هستید!";
   } else {
-    leadEl.textContent = state.myWords === 0 ? "مساوی هستید — شروع کن به نوشتن!" : "شانه به شانه مساوی هستید!";
+    const leader = sorted[0];
+    const gap = (leader.words || 0) - (sorted[myRank].words || 0);
+    leadEl.textContent = `رتبه ${myRank + 1} هستی — فقط ${gap} کلمه تا رسیدن به ${leader.name}!`;
   }
 }
 
@@ -1562,18 +1789,33 @@ function openResultModal(customSubtitle) {
   clearInterval(state.timerId);
   clearInterval(state.demoInterval);
 
-  document.getElementById("res-my-name").textContent = state.myName || "شما";
-  document.getElementById("res-opp-name").textContent = state.oppName || "رقیب";
-  document.getElementById("res-my-words").textContent = String(state.myWords);
-  document.getElementById("res-opp-words").textContent = String(state.oppWords);
+  const sorted = [...state.players].sort((a, b) => (b.words || 0) - (a.words || 0));
+  const medals = ["🥇", "🥈", "🥉", "۴"];
+  const podiumEl = document.getElementById("result-scores");
+  podiumEl.innerHTML = "";
 
-  let outcome = "مساوی شدید! هر دو عالی نوشتید.";
+  sorted.forEach((p, idx) => {
+    const isMe = p.id === state.myPlayerId;
+    const row = document.createElement("div");
+    row.className = `podium-row ${idx === 0 ? "winner" : ""}`;
+    row.innerHTML = `
+      <span>${medals[idx] || idx + 1} ${p.avatar || "✍️"} ${p.name}${isMe ? " (شما)" : ""}</span>
+      <strong>${p.words || 0} <small style="font-size:0.75rem;color:var(--text-muted)">کلمه</small></strong>
+    `;
+    podiumEl.appendChild(row);
+  });
+
+  const topWords = sorted[0]?.words || 0;
+  const topWinners = sorted.filter((p) => (p.words || 0) === topWords);
+  const myRank = sorted.findIndex((p) => p.id === state.myPlayerId);
+
+  let outcome = "مساوی شدید! همه عالی نوشتید.";
   let status = "tie";
-  if (state.myWords > state.oppWords) {
-    outcome = "تبریک! شما برنده این مسابقه نویسندگی شدید 🏆";
+  if (topWinners.length === 1 && myRank === 0) {
+    outcome = "تبریک! مقام اول این مسابقه نویسندگی مال تو شد 🏆";
     status = "won";
-  } else if (state.myWords < state.oppWords) {
-    outcome = `${state.oppName} در تعداد کلمات جلوتر بود — دور بعدی مال توست!`;
+  } else if (myRank > 0) {
+    outcome = `${sorted[0].name} اول شد — دور بعدی صدر جدول مال توست!`;
     status = "lost";
   }
 
@@ -1587,12 +1829,12 @@ document.getElementById("finish-match-btn").addEventListener("click", () => {
   openConfirmModal({
     title: isHost ? "پایان دادن به اتاق مسابقه" : "خروج و پایان مسابقه",
     message: isHost
-      ? "آیا مطمئنی می‌خواهی مسابقه را پایان دهی؟ نتیجه نهایی برای هر دو نفر نمایش داده می‌شود."
+      ? "آیا مطمئنی می‌خواهی مسابقه را پایان دهی؟ نتیجه نهایی برای همه اعضا نمایش داده می‌شود."
       : "آیا مطمئنی می‌خواهی مسابقه را پایان دهی و از نوشتن خارج شوی؟",
     okLabel: isHost ? "بله، پایان مسابقه" : "بله، پایان و ثبت",
     showRoomLink: true,
     onConfirm: () => {
-      sendPeerMessage({ type: "finish_match", wordCount: state.myWords });
+      sendPeerMessage({ type: "finish_match", playerId: state.myPlayerId, wordCount: state.myWords });
       openResultModal();
     }
   });

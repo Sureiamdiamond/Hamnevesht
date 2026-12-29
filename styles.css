@@ -61,6 +61,7 @@ body {
 
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font-family: inherit; }
+[hidden] { display: none !important; }
 
 .container {
   width: min(1180px, 93%);

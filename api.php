@@ -285,4 +285,70 @@ if ($action === 'delete_room' && $method === 'POST') {
   respond(['ok' => true]);
 }
 
+function ensureGalleryTable(PDO $pdo): void {
+  $pdo->exec('CREATE TABLE IF NOT EXISTS hamghalam_gallery (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED DEFAULT NULL,
+    author_name VARCHAR(80) NOT NULL,
+    author_avatar VARCHAR(16) NOT NULL DEFAULT "✍️",
+    title VARCHAR(160) NOT NULL,
+    topic VARCHAR(160) NOT NULL DEFAULT "",
+    content LONGTEXT NOT NULL,
+    word_count INT UNSIGNED NOT NULL DEFAULT 0,
+    likes INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at BIGINT UNSIGNED NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+}
+
+if ($action === 'leaderboard') {
+  $sql = 'SELECT u.id, u.name, u.avatar,
+      COALESCE(SUM(r.my_words), 0) AS total_words,
+      COUNT(r.id) AS matches,
+      COALESCE(SUM(CASE WHEN r.status = "won" THEN 1 ELSE 0 END), 0) AS wins
+    FROM hamghalam_users u
+    LEFT JOIN hamghalam_rooms r ON r.user_id = u.id
+    GROUP BY u.id, u.name, u.avatar
+    ORDER BY total_words DESC, wins DESC
+    LIMIT 20';
+  $rows = $pdo->query($sql)->fetchAll();
+  respond(['ok' => true, 'leaderboard' => $rows]);
+}
+
+if ($action === 'gallery') {
+  ensureGalleryTable($pdo);
+  $stmt = $pdo->query('SELECT * FROM hamghalam_gallery ORDER BY likes DESC, created_at DESC LIMIT 30');
+  respond(['ok' => true, 'stories' => $stmt->fetchAll()]);
+}
+
+if ($action === 'publish_story' && $method === 'POST') {
+  ensureGalleryTable($pdo);
+  $b = readJsonBody();
+  $title = trim((string)($b['title'] ?? ''));
+  $topic = trim((string)($b['topic'] ?? ''));
+  $content = trim((string)($b['content'] ?? ''));
+  $authorName = trim((string)($b['authorName'] ?? 'نویسنده')) ?: 'نویسنده';
+  $authorAvatar = trim((string)($b['authorAvatar'] ?? '✍️')) ?: '✍️';
+  $wordCount = (int)($b['wordCount'] ?? 0);
+  if ($title === '' || $content === '') {
+    respond(['ok' => false, 'error' => 'عنوان و متن داستان برای انتشار الزامی است.'], 400);
+  }
+  $now = (int)(microtime(true) * 1000);
+  $stmt = $pdo->prepare('INSERT INTO hamghalam_gallery (user_id, author_name, author_avatar, title, topic, content, word_count, likes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)');
+  $stmt->execute([currentUserId(), $authorName, $authorAvatar, $title, $topic, $content, $wordCount, $now]);
+  respond(['ok' => true, 'id' => (int)$pdo->lastInsertId()]);
+}
+
+if ($action === 'like_story' && $method === 'POST') {
+  ensureGalleryTable($pdo);
+  $b = readJsonBody();
+  $id = (int)($b['id'] ?? 0);
+  if ($id <= 0) respond(['ok' => false, 'error' => 'شناسه نامعتبر است.'], 400);
+  $stmt = $pdo->prepare('UPDATE hamghalam_gallery SET likes = likes + 1 WHERE id = ?');
+  $stmt->execute([$id]);
+  $get = $pdo->prepare('SELECT likes FROM hamghalam_gallery WHERE id = ?');
+  $get->execute([$id]);
+  $row = $get->fetch();
+  respond(['ok' => true, 'likes' => (int)($row['likes'] ?? 0)]);
+}
+
 respond(['ok' => false, 'error' => 'درخواست نامعتبر است.'], 404);

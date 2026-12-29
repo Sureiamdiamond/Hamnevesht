@@ -90,7 +90,9 @@ const state = {
   oppTyping: false,
   isTyping: false,
   typingTimeout: null,
-  demoInterval: null
+  demoInterval: null,
+  notified90Pct: false,
+  notified100Pct: false
 };
 
 // Networking (PeerJS P2P Star Topology for 2-4 players + BroadcastChannel fallback)
@@ -1441,10 +1443,16 @@ function launchArena(isResume = false) {
     state.myWords = 0;
     state.oppWords = 0;
     state.oppTyping = false;
+    state.notified90Pct = false;
+    state.notified100Pct = false;
     state.bookTitle = state.selectedTopic;
     state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
     state.activeChapterId = 1;
     state.players.forEach((p) => { p.words = 0; p.isTyping = false; });
+  } else {
+    const pctNow = state.wordGoal > 0 ? (state.myWords / state.wordGoal) * 100 : 0;
+    state.notified90Pct = pctNow >= 90;
+    state.notified100Pct = pctNow >= 100;
   }
 
   saveRoomSession();
@@ -1620,6 +1628,19 @@ function updateEditorStats() {
   document.getElementById("stat-chars").textContent = String(totalChars);
   document.getElementById("stat-paras").textContent = String(paras);
   document.getElementById("stat-readtime").textContent = state.myWords === 0 ? "0" : String(readMin);
+
+  if (state.matchStarted && state.wordGoal > 0) {
+    const remaining = state.wordGoal - state.myWords;
+    const pct = (state.myWords / state.wordGoal) * 100;
+    if (pct >= 100 && !state.notified100Pct) {
+      state.notified100Pct = true;
+      state.notified90Pct = true;
+      showToast(`🎉 آفرین! به هدف ${state.wordGoal} کلمه رسیدی!`);
+    } else if (pct >= 90 && remaining > 0 && !state.notified90Pct) {
+      state.notified90Pct = true;
+      showToast(`🔥 فقط ${remaining} کلمه (کمتر از ۱۰٪) تا رسیدن به هدف ${state.wordGoal} کلمه باقی مونده!`);
+    }
+  }
 
   upsertPlayer({
     id: state.myPlayerId,

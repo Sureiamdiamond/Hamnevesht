@@ -4,13 +4,15 @@
 CREATE TABLE IF NOT EXISTS hamghalam_users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   identifier VARCHAR(120) NOT NULL UNIQUE,
+  email VARCHAR(190) NOT NULL DEFAULT '',
   name VARCHAR(80) NOT NULL,
   bio VARCHAR(160) NOT NULL DEFAULT '',
   avatar VARCHAR(16) NOT NULL DEFAULT '✍️',
   password_hash VARCHAR(255) NOT NULL,
   unlocked_achievements TEXT DEFAULT NULL,
   created_at BIGINT UNSIGNED NOT NULL,
-  updated_at BIGINT UNSIGNED NOT NULL
+  updated_at BIGINT UNSIGNED NOT NULL,
+  KEY idx_hamghalam_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS hamghalam_rooms (
@@ -49,4 +51,15 @@ CREATE TABLE IF NOT EXISTS hamghalam_gallery (
   word_count INT UNSIGNED NOT NULL DEFAULT 0,
   likes INT UNSIGNED NOT NULL DEFAULT 0,
   created_at BIGINT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- api.php also creates this table, and the users.email column, by itself when they are missing.
+CREATE TABLE IF NOT EXISTS hamghalam_resets (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED DEFAULT NULL,
+  token_hash CHAR(64) DEFAULT NULL UNIQUE,
+  ip_hash CHAR(64) NOT NULL,
+  created_at INT UNSIGNED NOT NULL,
+  KEY idx_user_time (user_id, created_at),
+  KEY idx_ip_time (ip_hash, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

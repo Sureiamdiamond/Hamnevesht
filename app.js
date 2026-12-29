@@ -139,8 +139,69 @@ const viewLobby = document.getElementById("view-lobby");
 const viewRoom = document.getElementById("view-room");
 const viewArena = document.getElementById("view-arena");
 const viewProfile = document.getElementById("view-profile");
+const viewGallery = document.getElementById("view-gallery");
 const connectionPill = document.getElementById("connection-pill");
 const toastEl = document.getElementById("toast");
+
+const TWISTS_FA = [
+  "یک شخصیت کاملاً غیرمنتظره الان در را می‌زند!",
+  "جمله بعدی را حتماً با یک دیالوگ تند شروع کن!",
+  "برق قطع می‌شود و همه چیز در تاریکی ادامه پیدا می‌کند!",
+  "یکی از شخصیت‌ها یک راز قدیمی را فاش می‌کند!",
+  "صحنه بعدی را دقیقاً ۵ سال جلوتر ببر!",
+  "یک شیء مرموز روی میز پیدا می‌شود!"
+];
+
+const TWISTS_EN = [
+  "An unexpected stranger just knocked on the door!",
+  "Start your very next sentence with sharp dialogue!",
+  "The power cuts out — continue the scene in the dark!",
+  "One character reveals a secret they kept for years!",
+  "Jump the next scene five years into the future!",
+  "Someone notices a mysterious object on the table!"
+];
+
+// Optional Soft Sound Effects (Web Audio API — zero external assets)
+let soundEnabled = localStorage.getItem("hamghalam_sound") !== "off";
+let audioCtx = null;
+
+function updateSoundBtn() {
+  const btn = document.getElementById("sound-toggle");
+  if (btn) btn.textContent = soundEnabled ? "🔊" : "🔇";
+}
+
+function playSound(kind) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const tone = (freq, dur, startOffset = 0, gainVal = 0.06, type = "sine") => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(gainVal, now + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + dur);
+    };
+    if (kind === "type") tone(520 + Math.random() * 80, 0.03, 0, 0.015, "triangle");
+    else if (kind === "alert") { tone(660, 0.16, 0, 0.06); tone(880, 0.22, 0.14, 0.06); }
+    else if (kind === "twist") { tone(440, 0.14, 0, 0.06, "triangle"); tone(587, 0.18, 0.12, 0.06, "triangle"); tone(740, 0.24, 0.24, 0.06, "triangle"); }
+    else if (kind === "start") { tone(523, 0.12, 0, 0.05); tone(659, 0.12, 0.12, 0.05); tone(784, 0.22, 0.24, 0.06); }
+    else if (kind === "win") { tone(523, 0.18, 0, 0.07); tone(659, 0.18, 0.14, 0.07); tone(784, 0.2, 0.28, 0.07); tone(1046, 0.4, 0.44, 0.08); }
+  } catch {}
+}
+
+document.getElementById("sound-toggle")?.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem("hamghalam_sound", soundEnabled ? "on" : "off");
+  updateSoundBtn();
+  if (soundEnabled) playSound("alert");
+});
+updateSoundBtn();
 
 // Theme
 (function initTheme() {
@@ -172,6 +233,7 @@ function showView(name) {
   viewRoom.hidden = name !== "room";
   viewArena.hidden = name !== "arena";
   viewProfile.hidden = name !== "profile";
+  if (viewGallery) viewGallery.hidden = name !== "gallery";
 }
 
 function setConnectionPill(text, visible = true) {
@@ -856,6 +918,46 @@ function handleIncomingMessage(msg) {
       showToast(currentLang === "en" ? "The host closed this room." : "میزبان این اتاق را به‌صورت کامل بست.");
       leaveToLobby();
       break;
+
+    case "chat_message":
+      appendChatMessage(msg.author || "نویسنده", msg.text || "", false);
+      break;
+
+    case "plot_twist":
+      showTwistBanner(msg.text || "");
+      break;
+
+    case "rematch":
+      if (resultModal.open) resultModal.close();
+      state.matchStarted = false;
+      enterRoomUI();
+      showToast("دور جدید مسابقه شروع شد — آماده باشید!");
+      break;
+
+    case "story_share": {
+      const pid = msg.playerId || msg.senderId;
+      if (pid) {
+        sharedStories[pid] = {
+          id: pid,
+          name: msg.name || "نویسنده",
+          avatar: msg.avatar || "✍️",
+          title: msg.title || state.selectedTopic,
+          excerpt: msg.excerpt || "",
+          votes: sharedStories[pid]?.votes || 0
+        };
+        if (resultModal.open) renderStoryShowcase();
+      }
+      break;
+    }
+
+    case "story_vote": {
+      const targetId = msg.targetId;
+      if (targetId && sharedStories[targetId]) {
+        sharedStories[targetId].votes = (sharedStories[targetId].votes || 0) + 1;
+        if (resultModal.open) renderStoryShowcase();
+      }
+      break;
+    }
 
     case "guest_hello":
       if (state.mode === "host") {
@@ -1683,9 +1785,11 @@ function updateEditorStats() {
     if (pct >= 100 && !state.notified100Pct) {
       state.notified100Pct = true;
       state.notified90Pct = true;
+      playSound("win");
       showToast(`🎉 آفرین! به هدف ${state.wordGoal} کلمه رسیدی!`);
     } else if (pct >= 90 && remaining > 0 && !state.notified90Pct) {
       state.notified90Pct = true;
+      playSound("alert");
       showToast(`🔥 فقط ${remaining} کلمه (کمتر از ۱۰٪) تا رسیدن به هدف ${state.wordGoal} کلمه باقی مونده!`);
     }
   }
@@ -1713,9 +1817,11 @@ function updateOpponentUI() {
 
   const medals = ["🥇", "🥈", "🥉", "۴"];
   listEl.innerHTML = "";
+  const elapsedMin = Math.max(0.25, ((state.durationMin * 60) - state.remainingSec) / 60);
 
   sorted.forEach((p, idx) => {
     const isMe = p.id === state.myPlayerId;
+    const wpm = Math.round((p.words || 0) / elapsedMin);
     const pct = Math.min(100, Math.round(((p.words || 0) / state.wordGoal) * 100));
     const typingHtml = p.isTyping
       ? `<span class="typing-inline">در حال نوشتن <span class="typing-dots"><span></span><span></span><span></span></span></span>`
@@ -1734,7 +1840,10 @@ function updateOpponentUI() {
       </div>
       <div class="lb-sub">
         ${typingHtml}
-        <span>${pct}%</span>
+        <span style="display:inline-flex;gap:0.4rem;align-items:center;">
+          <span class="wpm-pill">${wpm} WPM</span>
+          <span>${pct}%</span>
+        </span>
       </div>
       <div class="progress-track">
         <div class="progress-fill ${isMe ? "my-fill" : "opponent-fill"}" style="width: ${pct}%"></div>
@@ -1890,6 +1999,31 @@ function openResultModal(customSubtitle) {
 
   saveRoomSession(status);
   document.getElementById("result-subtitle").textContent = customSubtitle ? `${customSubtitle} — ${outcome}` : outcome;
+
+  // Share my story excerpt for Showcase & Voting
+  const myStoryText = state.chapters.map((c) => `【${c.title}】\n${(c.content || "").trim()}`).join("\n\n").trim();
+  sharedStories[state.myPlayerId] = {
+    id: state.myPlayerId,
+    name: state.myName || "شما",
+    avatar: getMyAvatar(),
+    title: state.bookTitle || state.selectedTopic,
+    excerpt: myStoryText.slice(0, 700),
+    votes: sharedStories[state.myPlayerId]?.votes || 0
+  };
+  sendPeerMessage({
+    type: "story_share",
+    playerId: state.myPlayerId,
+    name: state.myName,
+    avatar: getMyAvatar(),
+    title: state.bookTitle || state.selectedTopic,
+    excerpt: myStoryText.slice(0, 700)
+  });
+  renderStoryShowcase();
+
+  if (status === "won") {
+    playSound("win");
+    launchConfetti();
+  }
   if (!resultModal.open) resultModal.showModal();
 }
 
@@ -2112,3 +2246,294 @@ document.getElementById("lang-toggle")?.addEventListener("click", () => {
 });
 
 applyLanguage(currentLang);
+
+// =========================================
+// Feature Pack: Spinner, Chat, Twists, Confetti, Showcase & Gallery
+// =========================================
+const sharedStories = {};
+const myVotes = new Set();
+
+// 1. Topic Spinner Wheel
+document.getElementById("spin-topic-btn")?.addEventListener("click", () => {
+  if (state.mode === "guest") {
+    showToast("فقط میزبان می‌تواند گردونه را بچرخاند!");
+    return;
+  }
+  const cards = Array.from(document.querySelectorAll("#topic-grid .topic-card"));
+  if (cards.length === 0) return;
+  let step = 0;
+  const totalSteps = 12 + Math.floor(Math.random() * cards.length);
+  const spin = setInterval(() => {
+    cards.forEach((c) => c.classList.remove("spinning"));
+    const idx = step % cards.length;
+    cards[idx].classList.add("spinning");
+    step++;
+    if (step >= totalSteps) {
+      clearInterval(spin);
+      cards.forEach((c) => c.classList.remove("spinning"));
+      state.selectedTopic = TOPICS[idx].title;
+      renderTopics();
+      syncRoomSettings();
+      playSound("alert");
+      showToast(`🎲 موضوع انتخاب‌شده: «${state.selectedTopic}»`);
+    }
+  }, 110);
+});
+
+// 2. Lobby Mini Chat
+function appendChatMessage(author, text, isMe = false) {
+  const box = document.getElementById("lobby-chat-messages");
+  if (!box || !text.trim()) return;
+  const empty = box.querySelector(".chat-empty");
+  if (empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = `chat-msg ${isMe ? "is-me" : ""}`;
+  div.innerHTML = `<strong>${author}:</strong><span></span>`;
+  div.querySelector("span").textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+document.getElementById("lobby-chat-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = document.getElementById("lobby-chat-input");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  appendChatMessage(state.myName || "شما", text, true);
+  sendPeerMessage({ type: "chat_message", author: state.myName || "نویسنده", text });
+});
+
+// 3. Plot Twists Banner
+function showTwistBanner(text) {
+  const banner = document.getElementById("twist-banner");
+  const el = document.getElementById("twist-text");
+  if (!banner || !el) return;
+  el.textContent = text;
+  banner.hidden = false;
+  playSound("twist");
+  showToast(`⚡ چالش جدید: ${text}`);
+}
+
+document.getElementById("send-twist-btn")?.addEventListener("click", () => {
+  const pool = currentLang === "en" ? TWISTS_EN : TWISTS_FA;
+  const text = pool[Math.floor(Math.random() * pool.length)];
+  showTwistBanner(text);
+  sendPeerMessage({ type: "plot_twist", text });
+});
+
+document.getElementById("dismiss-twist-btn")?.addEventListener("click", () => {
+  const banner = document.getElementById("twist-banner");
+  if (banner) banner.hidden = true;
+});
+
+// Soft typewriter sound on typing
+editorEl.addEventListener("keydown", (e) => {
+  if (e.key.length === 1) playSound("type");
+});
+
+// 4. Story Showcase & Creativity Voting
+function renderStoryShowcase() {
+  const wrap = document.getElementById("story-showcase-wrap");
+  const list = document.getElementById("story-showcase-list");
+  if (!wrap || !list) return;
+  const entries = Object.values(sharedStories);
+  if (entries.length === 0) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  list.innerHTML = "";
+  for (const s of entries) {
+    const isMe = s.id === state.myPlayerId;
+    const voted = myVotes.has(s.id);
+    const card = document.createElement("div");
+    card.className = "showcase-item";
+    card.innerHTML = `
+      <div class="showcase-head">
+        <strong>${s.avatar || "✍️"} ${s.name}${isMe ? " (شما)" : ""} — ${s.title}</strong>
+        <button type="button" class="btn btn-outline btn-sm" ${isMe || voted ? "disabled" : ""} data-vote-id="${s.id}">
+          ⭐ ${s.votes || 0}${voted ? " (رأی دادی)" : ""}
+        </button>
+      </div>
+      <p class="showcase-excerpt">${s.excerpt ? "" : "متنی نوشته نشده است."}</p>
+    `;
+    if (s.excerpt) card.querySelector(".showcase-excerpt").textContent = s.excerpt;
+    list.appendChild(card);
+  }
+}
+
+document.getElementById("story-showcase-list")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-vote-id]");
+  if (!btn) return;
+  const targetId = btn.dataset.voteId;
+  if (myVotes.has(targetId) || targetId === state.myPlayerId) return;
+  myVotes.add(targetId);
+  if (sharedStories[targetId]) {
+    sharedStories[targetId].votes = (sharedStories[targetId].votes || 0) + 1;
+  }
+  sendPeerMessage({ type: "story_vote", targetId });
+  renderStoryShowcase();
+  showToast("رأی خلاقیت ثبت شد ⭐");
+});
+
+// 5. Rematch Button
+document.getElementById("modal-rematch-btn")?.addEventListener("click", () => {
+  resultModal.close();
+  Object.keys(sharedStories).forEach((k) => delete sharedStories[k]);
+  myVotes.clear();
+  sendPeerMessage({ type: "rematch" });
+  state.matchStarted = false;
+  enterRoomUI();
+  showToast("آماده دور جدید مسابقه هستید!");
+});
+
+// 6. Confetti Celebration
+function launchConfetti() {
+  const canvas = document.getElementById("confetti-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const colors = ["#f05223", "#1a3687", "#f5a623", "#4ade80", "#ff6b3d", "#4f7cff"];
+  const pieces = Array.from({ length: 110 }, () => ({
+    x: Math.random() * canvas.width,
+    y: -20 - Math.random() * canvas.height * 0.4,
+    w: 6 + Math.random() * 6,
+    h: 8 + Math.random() * 6,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    vy: 3 + Math.random() * 4,
+    vx: -2 + Math.random() * 4,
+    rot: Math.random() * Math.PI * 2,
+    vrot: -0.15 + Math.random() * 0.3
+  }));
+  let frames = 0;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    frames++;
+    if (frames < 170) requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  requestAnimationFrame(draw);
+}
+
+// 7. Publish Story to Gallery & Global Leaderboard View
+document.getElementById("modal-publish-btn")?.addEventListener("click", async () => {
+  const content = state.chapters.map((c) => `## ${c.title}\n\n${(c.content || "").trim()}`).join("\n\n").trim();
+  if (!content) {
+    showToast("اول کمی داستان بنویس تا قابل انتشار باشد!");
+    return;
+  }
+  const title = (state.bookTitle || state.selectedTopic || "داستان هم‌قلم").trim();
+  if (remoteAuth.enabled) {
+    try {
+      await apiRequest("publish_story", {
+        title,
+        topic: state.selectedTopic,
+        content,
+        authorName: state.myName || "نویسنده",
+        authorAvatar: getMyAvatar(),
+        wordCount: state.myWords
+      });
+      showToast("داستانت در گالری عمومی هم‌قلم منتشر شد! 🌐");
+    } catch (err) {
+      showToast(err.message);
+    }
+  } else {
+    showToast("انتشار آنلاین وقتی روی هاست PHP هستی فعال است.");
+  }
+});
+
+async function loadGalleryView() {
+  const lbEl = document.getElementById("global-leaderboard");
+  const galEl = document.getElementById("public-gallery-list");
+  if (!lbEl || !galEl) return;
+
+  lbEl.innerHTML = `<div class="history-empty">در حال بارگذاری...</div>`;
+  galEl.innerHTML = `<div class="history-empty">در حال بارگذاری...</div>`;
+
+  if (!remoteAuth.enabled) {
+    lbEl.innerHTML = `<div class="history-empty">برای نمایش رتبه‌بندی جهانی از روی هاست PHP وارد شو.</div>`;
+    galEl.innerHTML = `<div class="history-empty">برای نمایش گالری عمومی از روی هاست PHP وارد شو.</div>`;
+    return;
+  }
+
+  try {
+    const lbRes = await apiRequest("leaderboard");
+    const rows = lbRes.leaderboard || [];
+    const medals = ["🥇", "🥈", "🥉"];
+    lbEl.innerHTML = rows.length ? "" : `<div class="history-empty">هنوز نویسنده‌ای ثبت نشده.</div>`;
+    rows.forEach((r, i) => {
+      const div = document.createElement("div");
+      div.className = "glb-row";
+      div.innerHTML = `
+        <div style="display:flex;align-items:center;gap:0.6rem;">
+          <span style="font-weight:800;min-width:22px;">${medals[i] || i + 1}</span>
+          <span style="font-size:1.3rem;">${r.avatar || "✍️"}</span>
+          <div><strong>${r.name}</strong><small>${r.wins || 0} پیروزی • ${r.matches || 0} مسابقه</small></div>
+        </div>
+        <strong style="color:var(--accent);">${r.total_words || 0} کلمه</strong>
+      `;
+      lbEl.appendChild(div);
+    });
+  } catch {
+    lbEl.innerHTML = `<div class="history-empty">خطا در دریافت جدول برترین‌ها.</div>`;
+  }
+
+  try {
+    const galRes = await apiRequest("gallery");
+    const stories = galRes.stories || [];
+    galEl.innerHTML = stories.length ? "" : `<div class="history-empty">هنوز داستانی منتشر نشده — اولین نفر باش!</div>`;
+    stories.forEach((st) => {
+      const card = document.createElement("article");
+      card.className = "gallery-story-card";
+      card.innerHTML = `
+        <h4></h4>
+        <div class="gallery-story-meta">
+          <span>${st.author_avatar || "✍️"} ${st.author_name}</span>
+          <span>${st.word_count || 0} کلمه</span>
+          ${st.topic ? `<span>موضوع: ${st.topic}</span>` : ""}
+        </div>
+        <p class="gallery-story-body"></p>
+        <button type="button" class="btn btn-outline btn-sm" data-like-id="${st.id}">❤️ <span>${st.likes || 0}</span></button>
+      `;
+      card.querySelector("h4").textContent = st.title;
+      card.querySelector(".gallery-story-body").textContent = st.content;
+      galEl.appendChild(card);
+    });
+  } catch {
+    galEl.innerHTML = `<div class="history-empty">خطا در دریافت گالری داستان‌ها.</div>`;
+  }
+}
+
+document.getElementById("public-gallery-list")?.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-like-id]");
+  if (!btn) return;
+  try {
+    const res = await apiRequest("like_story", { id: Number(btn.dataset.likeId) });
+    btn.querySelector("span").textContent = String(res.likes);
+    btn.disabled = true;
+    playSound("alert");
+  } catch {}
+});
+
+document.getElementById("gallery-nav-btn")?.addEventListener("click", () => {
+  showView("gallery");
+  loadGalleryView();
+});
+
+document.getElementById("gallery-back-btn")?.addEventListener("click", () => {
+  renderResumeBanner();
+  showView("lobby");
+});

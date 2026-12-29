@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=10">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="app.js?v=10" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -85,7 +85,7 @@
             <form id="create-room-form" class="stack-form">
               <label class="field">
                 <span>نام نویسنده (شما)</span>
-                <input type="text" id="host-name" placeholder="مثلاً: پارسا" required maxlength="24">
+                <input type="text" id="host-name" placeholder="نام مورد نظر خود را وارد کنید" required maxlength="24">
               </label>
               <button type="submit" class="btn btn-primary btn-lg">ساخت اتاق مسابقه</button>
             </form>
@@ -99,7 +99,7 @@
             <form id="join-room-form" class="stack-form">
               <label class="field">
                 <span>نام نویسنده (شما)</span>
-                <input type="text" id="guest-name" placeholder="مثلاً: مریم" required maxlength="24">
+                <input type="text" id="guest-name" placeholder="نام مورد نظر خود را وارد کنید" required maxlength="24">
               </label>
               <label class="field">
                 <span>کد اتاق</span>
@@ -323,7 +323,7 @@
               </div>
               <label class="field">
                 <span>نام نویسنده</span>
-                <input type="text" id="profile-name-input" placeholder="مثلاً: پارسا" required maxlength="24">
+                <input type="text" id="profile-name-input" placeholder="نام مورد نظر خود را وارد کنید" required maxlength="24">
               </label>
               <label class="field">
                 <span>معرفی کوتاه (بیو)</span>
@@ -429,11 +429,11 @@
       <form id="login-form" class="stack-form auth-form">
         <label class="field">
           <span>نام کاربری یا ایمیل</span>
-          <input type="text" id="login-identifier" placeholder="مثلاً: parsa یا parsa@email.com" required autocomplete="username" dir="ltr">
+          <input type="text" id="login-identifier" placeholder="نام کاربری یا ایمیل خود را وارد کنید" required autocomplete="username" dir="ltr">
         </label>
         <label class="field">
           <span>رمز عبور</span>
-          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" dir="ltr">
+          <input type="password" id="login-password" placeholder="رمز عبور خود را وارد کنید" required autocomplete="current-password" dir="ltr">
         </label>
         <button type="submit" class="btn btn-primary btn-lg">ورود به حساب</button>
       </form>
@@ -442,15 +442,15 @@
       <form id="signup-form" class="stack-form auth-form" hidden>
         <label class="field">
           <span>نام نویسنده (نام نمایشی)</span>
-          <input type="text" id="signup-name" placeholder="مثلاً: پارسا" required maxlength="24">
+          <input type="text" id="signup-name" placeholder="نام مورد نظر خود را وارد کنید" required maxlength="24">
         </label>
         <label class="field">
           <span>نام کاربری یا ایمیل</span>
-          <input type="text" id="signup-identifier" placeholder="مثلاً: parsa یا parsa@email.com" required autocomplete="username" dir="ltr">
+          <input type="text" id="signup-identifier" placeholder="نام کاربری یا ایمیل خود را وارد کنید" required autocomplete="username" dir="ltr">
         </label>
         <label class="field">
-          <span>رمز عبور (حداقل ۶ کاراکتر)</span>
-          <input type="password" id="signup-password" placeholder="حداقل ۶ کاراکتر" required minlength="6" autocomplete="new-password" dir="ltr">
+          <span>رمز عبور</span>
+          <input type="password" id="signup-password" placeholder="حداقل ۶ کاراکتر، یک حرف بزرگ و یک حرف کوچک انگلیسی" required minlength="6" autocomplete="new-password" dir="ltr">
         </label>
         <div class="field">
           <span>انتخاب آواتار</span>

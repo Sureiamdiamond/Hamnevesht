@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=18">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="app.js?v=17" defer></script>
+  <script src="app.js?v=18" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -79,7 +79,17 @@
           </div>
         </div>
 
-        <div class="lobby-cards">
+        <div id="lobby-auth-gate" class="card auth-gate-card">
+          <span class="eyebrow" data-i18n="gate_eyebrow">ورود الزامی است</span>
+          <h2 data-i18n="gate_title">برای ساخت یا ورود به اتاق، اول وارد حسابت شو</h2>
+          <p class="card-desc" data-i18n="gate_desc">با حساب کاربری هم‌نوشت، همه داستان‌ها، مقاله‌ها، تاریخچه مسابقات و اچیومنت‌هایت همیشه ذخیره و در دسترس می‌مانند.</p>
+          <div class="auth-gate-actions">
+            <button type="button" id="gate-login-btn" class="btn btn-primary btn-lg" data-i18n="nav_login">ورود</button>
+            <button type="button" id="gate-signup-btn" class="btn btn-outline btn-lg" data-i18n="nav_signup">ثبت‌نام</button>
+          </div>
+        </div>
+
+        <div id="lobby-cards" class="lobby-cards" hidden>
           <!-- Create Room -->
           <div class="card card-host">
             <div class="card-badge" data-i18n="host_badge">میزبان</div>

@@ -30,10 +30,17 @@
 
       <div class="header-actions">
         <span id="connection-pill" class="status-pill" hidden>آماده اتصال</span>
-        <button type="button" id="profile-nav-btn" class="btn btn-outline btn-sm profile-nav-btn">
-          <span id="nav-avatar">✍️</span>
-          <span id="nav-profile-name">ساخت پروفایل</span>
-        </button>
+        <div id="auth-guest-actions" class="auth-actions">
+          <button type="button" id="open-login-btn" class="btn btn-outline btn-sm">ورود</button>
+          <button type="button" id="open-signup-btn" class="btn btn-primary btn-sm">ثبت‌نام</button>
+        </div>
+        <div id="auth-user-actions" class="auth-actions" hidden>
+          <button type="button" id="profile-nav-btn" class="btn btn-outline btn-sm profile-nav-btn">
+            <span id="nav-avatar">✍️</span>
+            <span id="nav-profile-name">پروفایل</span>
+          </button>
+          <button type="button" id="logout-nav-btn" class="btn btn-ghost btn-sm">خروج</button>
+        </div>
         <button type="button" id="theme-toggle" class="icon-btn" aria-label="تغییر تم روشن و تاریک" title="تغییر تم">
           <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
             <circle cx="12" cy="12" r="4"/>
@@ -353,7 +360,8 @@
                 <span>معرفی کوتاه (بیو)</span>
                 <input type="text" id="profile-bio-input" placeholder="عاشق داستان‌های معمایی و علمی‌تخیلی..." maxlength="80">
               </label>
-              <button type="submit" class="btn btn-primary">ذخیره پروفایل</button>
+              <button type="submit" class="btn btn-primary">ذخیره تغییرات پروفایل</button>
+              <button type="button" id="profile-logout-btn" class="btn btn-outline">خروج از حساب کاربری</button>
             </form>
           </div>
 
@@ -443,6 +451,55 @@
         <button type="button" id="confirm-ok-btn" class="btn btn-primary">تأیید</button>
         <button type="button" id="confirm-cancel-btn" class="btn btn-outline">انصراف</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Auth Modal (Login / Sign Up) -->
+  <dialog id="auth-modal" class="modal auth-modal" aria-labelledby="auth-modal-title">
+    <div class="modal-inner auth-modal-inner">
+      <button type="button" id="auth-close-btn" class="modal-close" aria-label="بستن">✕</button>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tab-login" class="auth-tab active" role="tab" aria-selected="true">ورود</button>
+        <button type="button" id="tab-signup" class="auth-tab" role="tab" aria-selected="false">ثبت‌نام</button>
+      </div>
+
+      <h2 id="auth-modal-title" class="auth-title">ورود به حساب همکتاب</h2>
+      <p id="auth-modal-sub" class="auth-sub">برای دسترسی به پروفایل، تاریخچه کتاب‌ها و اچیومنت‌ها وارد شو.</p>
+      <div id="auth-error" class="auth-error" hidden></div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="stack-form auth-form">
+        <label class="field">
+          <span>نام کاربری یا ایمیل</span>
+          <input type="text" id="login-identifier" placeholder="مثلاً: parsa یا parsa@email.com" required autocomplete="username" dir="ltr">
+        </label>
+        <label class="field">
+          <span>رمز عبور</span>
+          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" dir="ltr">
+        </label>
+        <button type="submit" class="btn btn-primary btn-lg">ورود به حساب</button>
+      </form>
+
+      <!-- Sign Up Form -->
+      <form id="signup-form" class="stack-form auth-form" hidden>
+        <label class="field">
+          <span>نام نویسنده (نام نمایشی)</span>
+          <input type="text" id="signup-name" placeholder="مثلاً: پارسا" required maxlength="24">
+        </label>
+        <label class="field">
+          <span>نام کاربری یا ایمیل</span>
+          <input type="text" id="signup-identifier" placeholder="مثلاً: parsa یا parsa@email.com" required autocomplete="username" dir="ltr">
+        </label>
+        <label class="field">
+          <span>رمز عبور (حداقل ۶ کاراکتر)</span>
+          <input type="password" id="signup-password" placeholder="حداقل ۶ کاراکتر" required minlength="6" autocomplete="new-password" dir="ltr">
+        </label>
+        <div class="field">
+          <span>انتخاب آواتار</span>
+          <div class="avatar-picker" id="signup-avatar-picker"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg">ساخت حساب کاربری</button>
+      </form>
     </div>
   </dialog>
 

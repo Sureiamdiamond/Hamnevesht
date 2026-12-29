@@ -404,12 +404,17 @@ function syncProfileHeaderAndInputs() {
   const userActions = document.getElementById("auth-user-actions");
   const navAvatar = document.getElementById("nav-avatar");
   const navName = document.getElementById("nav-profile-name");
+  const authGate = document.getElementById("lobby-auth-gate");
+  const lobbyCards = document.getElementById("lobby-cards");
+  const resumeBanner = document.getElementById("resume-banner");
 
   if (profile && profile.name) {
     guestActions.hidden = true;
     guestActions.style.display = "none";
     userActions.hidden = false;
     userActions.style.display = "flex";
+    if (authGate) { authGate.hidden = true; authGate.style.display = "none"; }
+    if (lobbyCards) { lobbyCards.hidden = false; lobbyCards.style.display = ""; }
     navAvatar.textContent = profile.avatar || "✍️";
     navName.textContent = profile.name;
     document.getElementById("host-name").value = profile.name;
@@ -419,6 +424,9 @@ function syncProfileHeaderAndInputs() {
     guestActions.style.display = "flex";
     userActions.hidden = true;
     userActions.style.display = "none";
+    if (authGate) { authGate.hidden = false; authGate.style.display = ""; }
+    if (lobbyCards) { lobbyCards.hidden = true; lobbyCards.style.display = "none"; }
+    if (resumeBanner) { resumeBanner.hidden = true; resumeBanner.style.display = "none"; }
   }
 }
 
@@ -813,6 +821,11 @@ function cleanupNetwork() {
 // Create Room (Host)
 document.getElementById("create-room-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!loadProfile()) {
+    showToast("برای ساخت اتاق ابتدا وارد حساب کاربری خود شو.");
+    openAuthModal("login");
+    return;
+  }
   const name = document.getElementById("host-name").value.trim();
   if (!name) return;
 
@@ -850,6 +863,11 @@ document.getElementById("create-room-form").addEventListener("submit", (e) => {
 // Join Room (Guest)
 document.getElementById("join-room-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!loadProfile()) {
+    showToast("برای ورود به اتاق ابتدا وارد حساب کاربری خود شو.");
+    openAuthModal("login");
+    return;
+  }
   const name = document.getElementById("guest-name").value.trim();
   const code = normalizeCode(document.getElementById("join-code").value);
   if (!name || !code) return;
@@ -1385,6 +1403,8 @@ function showAuthError(msg) {
 
 document.getElementById("open-login-btn").addEventListener("click", () => openAuthModal("login"));
 document.getElementById("open-signup-btn").addEventListener("click", () => openAuthModal("signup"));
+document.getElementById("gate-login-btn")?.addEventListener("click", () => openAuthModal("login"));
+document.getElementById("gate-signup-btn")?.addEventListener("click", () => openAuthModal("signup"));
 document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
 document.getElementById("tab-signup").addEventListener("click", () => switchAuthTab("signup"));
 document.getElementById("auth-close-btn").addEventListener("click", () => authModal.close());
@@ -2327,10 +2347,16 @@ const I18N = {
     history_btn: "همه تاریخچه‌ها",
     lang_btn: "EN",
     brand_fa: "هم‌نوشت",
-    brand_en: "Hamnevesht"
+    brand_en: "Hamnevesht",
+    gate_eyebrow: "ورود الزامی است",
+    gate_title: "برای ساخت یا ورود به اتاق، اول وارد حسابت شو",
+    gate_desc: "با حساب کاربری هم‌نوشت، همه داستان‌ها، مقاله‌ها، تاریخچه مسابقات و اچیومنت‌هایت همیشه ذخیره و در دسترس می‌مانند."
   },
   en: {
     title: "Hamnevesht — Multiplayer Book Writing Race",
+    gate_eyebrow: "Account Required",
+    gate_title: "Sign in to create or join a writing room",
+    gate_desc: "With a Hamnevesht account, all your stories, papers, race history, and achievements stay saved and synced.",
     nav_login: "Log In",
     nav_signup: "Sign Up",
     nav_logout: "Log Out",

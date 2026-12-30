@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: PHP syntax
+        run: for f in $(git ls-files '*.php'); do php -l "$f"; done
+
+      - name: JavaScript syntax
+        run: for f in app.js book-pdf.js; do node --check "$f"; done
+
+      - name: No config.php committed
+        run: test -z "$(git ls-files config.php)"

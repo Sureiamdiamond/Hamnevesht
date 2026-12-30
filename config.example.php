@@ -8,5 +8,5 @@ define('DB_USER', 'your_database_user');
 define('DB_PASS', 'your_database_password');
 
 // Optional: the address password-reset mails come from, and the page their link opens.
-// define('MAIL_FROM', 'mailbox@parsabanitaba.ir'); // must be a real mailbox on the host
-// define('SITE_URL', 'https://parsabanitaba.ir/hamnevesht/');
+// define('MAIL_FROM', 'noreply@hamnevesht.ir'); // must be a real mailbox on the host
+// define('SITE_URL', 'https://hamnevesht.ir/');

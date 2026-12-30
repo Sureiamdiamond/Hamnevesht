@@ -26,7 +26,7 @@ jobs:
         run: for f in $(git ls-files '*.php'); do php -l "$f"; done
 
       - name: JavaScript syntax
-        run: for f in app.js book-pdf.js; do node --check "$f"; done
+        run: for f in app.js admin.js book-pdf.js; do node --check "$f"; done
 
       - name: No config.php committed
         run: test -z "$(git ls-files config.php)"

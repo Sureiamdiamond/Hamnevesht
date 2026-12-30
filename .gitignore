@@ -1,2 +1,9 @@
+# Server secrets: never commit
 config.php
+
+# OS / editor files
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

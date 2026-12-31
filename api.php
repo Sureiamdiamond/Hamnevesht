@@ -566,6 +566,7 @@ function ensureReportsTable(PDO $pdo): void {
     target_id INT UNSIGNED NOT NULL,
     user_id INT UNSIGNED NOT NULL,
     reason VARCHAR(20) NOT NULL,
+    note VARCHAR(200) NOT NULL DEFAULT "",
     closed TINYINT(1) NOT NULL DEFAULT 0,
     created_at INT UNSIGNED NOT NULL,
     PRIMARY KEY (kind, target_id, user_id)
@@ -1103,7 +1104,7 @@ if ($action === 'publish_story' && $method === 'POST') {
   respond(['ok' => true, 'id' => (int)$pdo->lastInsertId(), 'held' => $held]);
 }
 
-const REPORT_REASONS = ['insult' => 'فحش یا توهین', 'sexual' => 'محتوای جنسی', 'politics' => 'سیاسی', 'other' => 'چیز دیگر'];
+const REPORT_REASONS = ['insult' => 'فحش یا توهین', 'sexual' => 'محتوای جنسی', 'politics' => 'سیاسی', 'threat' => 'تهدید یا آزار', 'spam' => 'تبلیغ', 'copy' => 'کپی از نوشتهٔ کس دیگر', 'other' => 'چیز دیگر'];
 
 // One report per account. Enough of them hide the story, or the name, picture and bio, until the admin decides.
 if ($action === 'report' && $method === 'POST') {
@@ -1126,8 +1127,8 @@ if ($action === 'report' && $method === 'POST') {
   if ($owner === false) respond(['ok' => false, 'error' => 'این مورد پیدا نشد.'], 404);
   if ((int)$owner === $uid) respond(['ok' => false, 'error' => 'این مال خودت است.'], 400);
   if (noteTry($pdo, 'report|' . $uid, 86400)[1] > 20) respond(['ok' => false, 'error' => 'امروز زیاد گزارش داده‌ای. فردا دوباره امتحان کن.'], 429);
-  $pdo->prepare('INSERT IGNORE INTO hamghalam_reports (kind, target_id, user_id, reason, created_at) VALUES (?, ?, ?, ?, ?)')
-    ->execute([$kind, $id, $uid, $reason, time()]);
+  $pdo->prepare('INSERT IGNORE INTO hamghalam_reports (kind, target_id, user_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    ->execute([$kind, $id, $uid, $reason, mb_substr(trim((string)($b['note'] ?? '')), 0, 200), time()]);
   $open = $pdo->prepare('SELECT COUNT(*) FROM hamghalam_reports r JOIN hamghalam_users u ON u.id = r.user_id WHERE r.kind = ? AND r.target_id = ? AND r.closed = 0 AND u.blocked = 0');
   $open->execute([$kind, $id]);
   if ((int)$open->fetchColumn() >= $site['reports']) {
@@ -1289,8 +1290,9 @@ function closeReports(PDO $pdo, string $kind, int $id): void {
 // What waits for a decision: flagged by the filter, or reported since the last decision.
 function reviewQueue(PDO $pdo): array {
   $reports = [];
-  foreach ($pdo->query('SELECT kind, target_id, reason, COUNT(*) AS n FROM hamghalam_reports WHERE closed = 0 GROUP BY kind, target_id, reason')->fetchAll() as $r) {
-    $reports[$r['kind']][(int)$r['target_id']][] = REPORT_REASONS[$r['reason']] . ' × ' . $r['n'];
+  foreach ($pdo->query('SELECT r.kind, r.target_id, r.reason, r.note, r.created_at, u.name FROM hamghalam_reports r JOIN hamghalam_users u ON u.id = r.user_id
+    WHERE r.closed = 0 ORDER BY r.created_at')->fetchAll() as $r) {
+    $reports[$r['kind']][(int)$r['target_id']][] = ['reason' => REPORT_REASONS[$r['reason']] ?? $r['reason'], 'note' => $r['note'], 'by' => $r['name'], 'at' => (int)$r['created_at']];
   }
   $open = "SELECT target_id FROM hamghalam_reports WHERE closed = 0 AND kind = ";
   $stories = $pdo->query("SELECT id, title, author_name, content, blocked AS off, flag, reviewed FROM hamghalam_gallery

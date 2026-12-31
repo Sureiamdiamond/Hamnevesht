@@ -485,7 +485,7 @@
             <div class="person-avatar" id="person-avatar" aria-hidden="true">✍️</div>
             <h1 id="person-name" dir="auto"></h1>
             <p id="person-bio" dir="auto"></p>
-            <button type="button" id="person-report-btn" class="btn person-back report-btn">گزارش پروفایل</button>
+            <button type="button" id="person-report-btn" class="report-btn" title="گزارش پروفایل" aria-label="گزارش پروفایل"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.500 20h19L12 3.500zM12 10v4.500M12 17.300v.1"/></svg></button>
           </div>
         </div>
       </div>
@@ -596,16 +596,24 @@
   </dialog>
 
   <dialog id="report-modal" class="modal" aria-labelledby="report-title">
-    <div class="modal-inner">
-      <h2 id="report-title">چه مشکلی دارد؟</h2>
-      <div class="download-options">
-        <button type="button" class="btn btn-outline btn-lg" data-reason="insult">فحش یا توهین</button>
-        <button type="button" class="btn btn-outline btn-lg" data-reason="sexual">محتوای جنسی</button>
-        <button type="button" class="btn btn-outline btn-lg" data-reason="politics">سیاسی</button>
-        <button type="button" class="btn btn-outline btn-lg" data-reason="other">چیز دیگر</button>
-        <button type="button" id="report-close-btn" class="btn btn-ghost">انصراف</button>
+    <form id="report-form" class="modal-inner">
+      <h2 id="report-title">چرا این را گزارش می‌کنی؟</h2>
+      <div class="report-reasons">
+          <label><input type="radio" name="report-reason" value="insult" required> <span>فحش یا توهین</span></label>
+          <label><input type="radio" name="report-reason" value="sexual" required> <span>محتوای جنسی</span></label>
+          <label><input type="radio" name="report-reason" value="politics" required> <span>سیاسی</span></label>
+          <label><input type="radio" name="report-reason" value="threat" required> <span>تهدید یا آزار</span></label>
+          <label><input type="radio" name="report-reason" value="spam" required> <span>تبلیغ</span></label>
+          <label><input type="radio" name="report-reason" value="copy" required> <span>کپی از نوشتهٔ کس دیگر</span></label>
+          <label><input type="radio" name="report-reason" value="other" required> <span>چیز دیگر</span></label>
       </div>
-    </div>
+      <label class="field"><span>توضیح (اختیاری)</span><input type="text" id="report-note" maxlength="200" dir="auto"></label>
+      <p class="report-hint">وقتی چند نفر مختلف گزارش کنند، تا بررسی مدیر پنهان می‌شود. نامت به نویسنده نشان داده نمی‌شود.</p>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">فرستادن گزارش</button>
+        <button type="button" id="report-close-btn" class="btn btn-outline">انصراف</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- One book from a public profile -->
@@ -616,7 +624,7 @@
       <p id="book-modal-text" class="book-text" dir="auto"></p>
       <div class="modal-actions">
         <button type="button" id="book-like-btn" class="btn btn-outline" aria-label="لایک">❤️ <span></span></button>
-        <button type="button" id="book-report-btn" class="btn btn-ghost report-btn">گزارش</button>
+        <button type="button" id="book-report-btn" class="report-btn" title="گزارش" aria-label="گزارش"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.500 20h19L12 3.500zM12 10v4.500M12 17.300v.1"/></svg></button>
         <button type="button" id="book-close-btn" class="btn btn-outline">بستن</button>
       </div>
     </div>

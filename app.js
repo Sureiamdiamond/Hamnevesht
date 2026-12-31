@@ -4124,6 +4124,7 @@ document.getElementById("modal-publish-btn")?.addEventListener("click", async ()
   }
 });
 
+const REPORT_BUTTON = `<button type="button" class="report-btn" title="گزارش" aria-label="گزارش"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.500 20h19L12 3.500zM12 10v4.500M12 17.300v.1"/></svg></button>`;
 const plainStory = (content) => String(content).replace(/^#{1,6}\s+/gm, "").replace(/\*\*/g, "").replace(/^\*\*\*$/gm, "٭ ٭ ٭");
 
 async function loadGalleryView() {
@@ -4190,7 +4191,7 @@ async function loadGalleryView() {
         </div>
         <p class="gallery-story-body"></p>
         <button type="button" class="btn btn-outline btn-sm" data-like-id="${Number(st.id)}" title="برای دیدن لایک‌کننده‌ها نگه دار">❤️ <span>${Number(st.likes) || 0}</span></button>
-        <button type="button" class="btn btn-ghost btn-sm report-btn">گزارش</button>
+        ${REPORT_BUTTON}
       `;
       card.querySelector(".report-btn").addEventListener("click", () => openReport("story", Number(st.id)));
       card.querySelector("h4").textContent = st.title;
@@ -4272,17 +4273,20 @@ async function loadGalleryView() {
   window.openReport = (kind, id) => {
     if (!loadProfile()) { openAuthModal(site.signup ? "signup" : "login"); return; }
     target = { kind, id };
+    document.getElementById("report-form").reset();
     modal.showModal();
   };
-  modal.querySelectorAll("[data-reason]").forEach((btn) => btn.addEventListener("click", async () => {
+  document.getElementById("report-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
     try {
-      await apiRequest("report", { ...target, reason: btn.dataset.reason });
+      await apiRequest("report", { ...target, reason: form.elements["report-reason"].value, note: document.getElementById("report-note").value.trim() });
       showToast("گزارشت ثبت شد. ممنون.");
     } catch (err) {
       showToast(err.message === "API_UNAVAILABLE" ? "ارتباط برقرار نشد. کمی بعد دوباره امتحان کن." : err.message);
     }
     modal.close();
-  }));
+  });
   document.getElementById("report-close-btn").addEventListener("click", () => modal.close());
   document.getElementById("book-report-btn").addEventListener("click", () => openReport("story", Number(shownBook.id)));
   document.getElementById("person-report-btn").addEventListener("click", () => openReport("profile", shownPerson.id));
@@ -4771,7 +4775,13 @@ PDF، برای خواندن و چاپ|PDF, to read and print
 نام و معرفی‌ات تا بررسی مدیر برای دیگران پنهان است.|Others can't see your name and bio until the admin reviews them.
 گزارش|Report
 گزارش پروفایل|Report profile
-چه مشکلی دارد؟|What's wrong with it?
+چرا این را گزارش می‌کنی؟|Why are you reporting this?
+تهدید یا آزار|Threats or harassment
+تبلیغ|Advertising
+کپی از نوشتهٔ کس دیگر|Copied from someone else
+توضیح (اختیاری)|Details (optional)
+وقتی چند نفر مختلف گزارش کنند، تا بررسی مدیر پنهان می‌شود. نامت به نویسنده نشان داده نمی‌شود.|When several people report it, it stays hidden until the admin reviews it. The writer won't see your name.
+فرستادن گزارش|Send report
 فحش یا توهین|Swearing or insults
 محتوای جنسی|Sexual content
 سیاسی|Political

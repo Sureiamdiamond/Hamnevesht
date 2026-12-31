@@ -291,7 +291,9 @@ function renderQueue() {
     const off = Number(q.off) === 1;
     const story = q.kind === "story";
     const decide = (hide) => (story ? ["admin_story", { id, op: hide ? "hide" : "show" }] : ["admin_profile", { id, masked: hide }]);
-    const why = [q.flag, q.reports.length ? `گزارش: ${q.reports.join("، ")}` : ""].filter(Boolean).join(" · ");
+    const counts = {};
+    for (const { reason } of q.reports) counts[reason] = (counts[reason] || 0) + 1;
+    const why = [q.flag, q.reports.length ? `${fa(q.reports.length)} گزارش: ${Object.entries(counts).map(([reason, n]) => `${reason} (${fa(n)})`).join("، ")}` : ""].filter(Boolean).join(" · ");
     const r = row(story ? q.title : `${q.avatar} ${q.name}`, `${story ? `داستان از ${q.author_name}` : "پروفایل"} · ${off ? "الان پنهان است" : "الان دیده می‌شود"}`, [
       button(off ? "برگرداندن" : "مشکلی ندارد", (b) => change(...decide(false), b, off ? "برگردانده شد." : "تأیید شد.")),
       button(off ? "پنهان بماند" : "پنهان‌کردن", (b) => change(...decide(true), b, "پنهان ماند."))
@@ -301,6 +303,15 @@ function renderQueue() {
     const text = el("div", story ? q.content : q.bio || "معرفی ندارد");
     text.dir = "auto";
     more.append(el("summary", story ? "خواندن متن" : "دیدن معرفی"), text);
+    if (q.reports.length) {
+      const who = el("details");
+      who.append(el("summary", "دیدن گزارش‌ها"), ...q.reports.map((p) => {
+        const line = el("div", `${p.reason}${p.note ? `: ${p.note}` : ""} · ${p.by} · ${ago(p.at)}`);
+        line.dir = "auto";
+        return line;
+      }));
+      r.append(who);
+    }
     r.append(more);
     return r;
   }));

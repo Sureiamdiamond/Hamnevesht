@@ -430,7 +430,7 @@ const SITE_SWITCHES = [
 ];
 // name => [label, smallest, largest, value until the admin changes it]
 const SITE_LIMITS = ['maxWords' => ['سقف کلمه', 100, 10000, 5000], 'maxDays' => ['سقف زمان (روز)', 1, 30, 7],
-  'reports' => ['تعداد گزارش برای پنهان شدن', 2, 20, 3]];
+  'reports' => ['تعداد گزارش برای پنهان شدن', 2, 20, 5]];
 
 function siteSettings(PDO $pdo): array {
   try {

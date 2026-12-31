@@ -1147,6 +1147,18 @@ body.focus-mode .arena-layout { grid-template-columns: 1fr; max-width: 860px; }
   .gallery-layout { grid-template-columns: 1fr; }
 }
 
+.academic-toolbar {
+  background: var(--brand-blue-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-blue) 22%, var(--border));
+}
+
+.academic-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand-blue);
+  margin-inline-end: 0.25rem;
+}
+
 /* Profile, Achievements & History */
 .auth-actions {
   display: flex;

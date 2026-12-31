@@ -408,7 +408,10 @@ function countWords(text) {
 }
 
 function getTotalWords() {
-  return state.chapters.reduce((sum, ch) => sum + countWords(ch.content), 0);
+  const total = state.chapters.reduce((sum, ch) => sum + countWords(ch.content), 0);
+  // The paper template's headings and hints aren't something the writer wrote
+  const given = state.rule === PAPER_RULE ? countWords(SCIENTIFIC_TEMPLATE) : 0;
+  return Math.max(0, total - given);
 }
 
 function generateRoomCode() {
@@ -1085,7 +1088,7 @@ function resumeSavedRoom(code, newName) {
   state.maxPlayers = saved.maxPlayers || 4;
   state.selectedTopic = saved.selectedTopic || TOPICS[0].title;
   state.wordGoal = saved.wordGoal || 500;
-  state.rule = saved.rule ?? (saved.writingMode === "micro" ? TINY_RULE : "");
+  state.rule = saved.rule ?? ({ micro: TINY_RULE, scientific: PAPER_RULE }[saved.writingMode] || "");
   state.winnerId = saved.winnerId || null;
   state.winnerShown = state.winnerId;
   state.durationMin = saved.durationMin || 15;
@@ -1664,10 +1667,11 @@ const MAX_MINUTES = 7 * 24 * 60;
 const WORD_CHOICES = [150, 250, 500, 1000, 2000, 3000, 4000, 5000];
 const TIME_CHOICES = [10, 15, 30, 45, 60, 240, 360, 720, 1440, 4320, 10080];
 const TINY_RULE = "۳ تا ۱۰ کلمه‌ای";
-const RULES = { tiny: TINY_RULE, memory: "خاطره", confession: "اعترافی" };
+const PAPER_RULE = "مقاله علمی"; // brings the citation and formula tools
+const RULES = { free: "", tiny: TINY_RULE, memory: "خاطره", confession: "اعترافی", paper: PAPER_RULE };
 const OWN = "own";
-// The admin panel can take a suggested rule off; the server says which are left.
-let offeredRules = Object.keys(RULES);
+// The admin panel turns suggestions on and off; the server says which are on. The host can always write their own.
+let offeredRules = ["free", "tiny", "memory", "confession"];
 // Which settings the host is filling in by hand
 const ownValue = { rule: false, words: false, time: false };
 
@@ -1704,7 +1708,7 @@ function renderChoice(key, choices, current, currentLabel, ownLabel) {
 }
 
 function renderSettings() {
-  const rules = [["", "آزاد"], ...offeredRules.map((id) => [RULES[id], RULES[id]])];
+  const rules = Object.keys(RULES).filter((id) => offeredRules.includes(id)).map((id) => [RULES[id], RULES[id] || "آزاد"]);
   const ownRule = renderChoice("rule", rules, state.rule, state.rule, "قانون دلخواه…");
   const ruleInput = document.getElementById("custom-rule");
   ruleInput.hidden = !ownRule;
@@ -1728,10 +1732,12 @@ function renderSettings() {
 }
 
 function setRule(rule) {
-  const wasTiny = state.rule === TINY_RULE;
+  // These two come with a word limit of their own
+  const usual = (r) => ({ [TINY_RULE]: 10, [PAPER_RULE]: 4000 })[r] || 500;
+  const before = usual(state.rule);
   state.rule = rule;
-  if ((rule === TINY_RULE) !== wasTiny) {
-    state.wordGoal = wasTiny ? 500 : 10;
+  if (usual(rule) !== before) {
+    state.wordGoal = usual(rule);
     ownValue.words = false;
   }
 }
@@ -1798,6 +1804,27 @@ document.getElementById("custom-time-unit").addEventListener("change", readOwnTi
   if (id === "custom-words") document.getElementById(id).value = localNumber(state.wordGoal);
   else document.getElementById(id).value = localNumber(state.durationMin / Number(document.getElementById("custom-time-unit").value));
 }));
+
+const SCIENTIFIC_TEMPLATE = `## چکیده
+خلاصه کوتاه پژوهش، هدف و یافته اصلی...
+
+**کلیدواژه‌ها:** کلیدواژه ۱، کلیدواژه ۲، کلیدواژه ۳
+
+## ۱. مقدمه
+بیان مسئله، اهمیت موضوع و مرور مختصر پیشینه [1].
+
+## ۲. روش تحقیق
+توضیح روش بررسی، داده‌ها و ابزارهای مورد استفاده.
+
+## ۳. یافته‌ها و تحلیل
+ارائه نتایج به‌همراه جدول یا فرمول در صورت نیاز:
+$E = mc^2$
+
+## ۴. بحث و نتیجه‌گیری
+جمع‌بندی نهایی و پیشنهاد برای پژوهش‌های آینده.
+
+## منابع
+[1] نام نویسنده (سال). عنوان اثر. ناشر.`;
 
 // Typing a topic selects it and clears the ready one; emptying the field brings the ready one back
 document.getElementById("custom-topic-input").addEventListener("input", (e) => {
@@ -2492,7 +2519,8 @@ function launchArena(isResume = false) {
     state.twistCooldownUntil = 0;
     if (state.twistCooldownTimer) { clearInterval(state.twistCooldownTimer); state.twistCooldownTimer = null; }
     state.bookTitle = state.selectedTopic;
-    state.chapters = [{ id: 1, title: "فصل اول", content: "" }];
+    const isPaper = state.rule === PAPER_RULE;
+    state.chapters = [{ id: 1, title: isPaper ? PAPER_RULE : "فصل اول", content: isPaper ? SCIENTIFIC_TEMPLATE : "" }];
     state.activeChapterId = 1;
     if (state.mode === "demo") restoreSoloDraft();
     state.players.forEach((p) => { p.words = 0; p.isTyping = false; p.isDone = false; });
@@ -2507,6 +2535,7 @@ function launchArena(isResume = false) {
   else saveRoomSession("active");
   showView("arena");
   document.getElementById("arena-topic-title").textContent = state.selectedTopic;
+  document.getElementById("academic-toolbar").hidden = state.rule !== PAPER_RULE;
   document.getElementById("arena-rule").hidden = !state.rule;
   document.getElementById("arena-rule-text").textContent = state.rule;
   document.getElementById("stat-goal").textContent = String(state.wordGoal);
@@ -2935,6 +2964,30 @@ document.querySelectorAll("[data-format]").forEach((btn) => {
     }
 
     editorEl.setRangeText(replacement, start, end, "end");
+    editorEl.focus();
+    editorEl.dispatchEvent(new Event("input"));
+  });
+});
+
+// Scientific Paper Extra Toolbar
+document.querySelectorAll("[data-acad]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const kind = btn.dataset.acad;
+    const start = editorEl.selectionStart;
+    const end = editorEl.selectionEnd;
+    const selected = editorEl.value.slice(start, end);
+    let snippet = "";
+    switch (kind) {
+      case "abstract": snippet = `\n## چکیده\n${selected || "خلاصه پژوهش را اینجا بنویس..."}\n`; break;
+      case "keywords": snippet = `\n**کلیدواژه‌ها:** ${selected || "واژه ۱، واژه ۲، واژه ۳"}\n`; break;
+      case "citation": snippet = `[${selected || "1"}]`; break;
+      case "formula": snippet = `$${selected || "x^2 + y^2 = z^2"}$`; break;
+      case "table": snippet = `\n| شاخص | مقدار گروه ۱ | مقدار گروه ۲ |\n| --- | --- | --- |\n| مورد اول | ۱۰ | ۲۰ |\n| مورد دوم | ۱۵ | ۲۵ |\n`; break;
+      case "footnote": snippet = `[^${selected || "1"}]`; break;
+      case "reference": snippet = `\n[1] نام نویسنده (سال). *عنوان مقاله یا کتاب*. ناشر.\n`; break;
+      case "template": snippet = `\n${SCIENTIFIC_TEMPLATE}\n`; break;
+    }
+    editorEl.setRangeText(snippet, start, end, "end");
     editorEl.focus();
     editorEl.dispatchEvent(new Event("input"));
   });
@@ -3432,6 +3485,8 @@ const I18N = {
     rule2_d: "چیزی که واقعاً برایت اتفاق افتاده",
     rule3_t: "اعترافی",
     rule3_d: "چیزی که تا حالا به کسی نگفته‌ای",
+    rule5_t: "مقاله علمی",
+    rule5_d: "با ابزار ارجاع و فرمول",
     rule4_t: "قانون دلخواه",
     rule4_d: "هر قانونی که خودت بنویسی",
     nav_gallery: "گالری",
@@ -3554,6 +3609,8 @@ const I18N = {
     rule2_d: "Something that really happened to you",
     rule3_t: "A confession",
     rule3_d: "Something you have never told anyone",
+    rule5_t: "Research paper",
+    rule5_d: "With citation and formula tools",
     rule4_t: "Your own rule",
     rule4_d: "Any rule you write yourself",
     nav_gallery: "Gallery",
@@ -4373,6 +4430,17 @@ PDF، برای خواندن و چاپ|PDF, to read and print
 ثبت موضوع|Use topic
 قانون نوشته|Writing rule
 آزاد|Anything
+مقاله علمی|Research paper
+🔬 ابزار مقاله:|🔬 Paper tools:
+ابزارهای مقاله علمی|Paper tools
+درج چکیده|Insert abstract
+درج کلیدواژه‌ها|Insert keywords
+درج ارجاع|Insert citation
+فرمول ریاضی|Formula
+درج جدول|Insert table
+درج پاورقی|Insert footnote
+افزودن منبع|Add reference
+درج قالب کامل مقاله|Insert full paper outline
 ۳ تا ۱۰ کلمه‌ای|3 to 10 words
 خاطره|A memory
 اعترافی|A confession

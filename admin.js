@@ -217,16 +217,18 @@ function ranking(id, lines) {
 }
 
 const RULES = [
+  ["free", "آزاد", "هر چه نویسنده بخواهد"],
   ["tiny", "۳ تا ۱۰ کلمه‌ای", "سقف کلمه را خودش روی ۱۰ می‌گذارد"],
   ["memory", "خاطره", ""],
-  ["confession", "اعترافی", ""]
+  ["confession", "اعترافی", ""],
+  ["paper", "مقاله علمی", "با ابزار ارجاع و فرمول"]
 ];
 
 function renderRules() {
   $("adm-rules").replaceChildren(...RULES.map(([rule, title, detail]) => {
     const on = data.rules.includes(rule);
-    return row(title, [detail, on ? "در سایت هست" : "برداشته شده"].filter(Boolean).join(" · "), [
-      button(on ? "برداشتن" : "گذاشتن", (b) => change("admin_rule", { rule, on: !on }, b, on ? `«${title}» برداشته شد.` : `«${title}» به سایت برگشت.`))
+    return row(title, [detail, on ? "روشن" : "خاموش"].filter(Boolean).join(" · "), [
+      button(on ? "خاموش کردن" : "روشن کردن", (b) => change("admin_rule", { rule, on: !on }, b, on ? `«${title}» خاموش شد.` : `«${title}» روشن شد.`))
     ]);
   }));
 }

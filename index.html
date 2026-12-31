@@ -158,6 +158,7 @@
             <div data-rule="tiny"><dt data-i18n="rule1_t">۳ تا ۱۰ کلمه‌ای</dt><dd data-i18n="rule1_d">یک داستان کامل در چند کلمه</dd></div>
             <div data-rule="memory"><dt data-i18n="rule2_t">خاطره</dt><dd data-i18n="rule2_d">چیزی که واقعاً برایت اتفاق افتاده</dd></div>
             <div data-rule="confession"><dt data-i18n="rule3_t">اعترافی</dt><dd data-i18n="rule3_d">چیزی که تا حالا به کسی نگفته‌ای</dd></div>
+            <div data-rule="paper" hidden><dt data-i18n="rule5_t">مقاله علمی</dt><dd data-i18n="rule5_d">با ابزار ارجاع و فرمول</dd></div>
             <div><dt data-i18n="rule4_t">قانون دلخواه</dt><dd data-i18n="rule4_d">هر قانونی که خودت بنویسی</dd></div>
           </dl>
         </div>
@@ -329,6 +330,19 @@
               <button type="button" class="tool-btn" id="font-dec-btn" title="کوچک کردن فونت">A-</button>
               <button type="button" class="tool-btn" id="font-inc-btn" title="بزرگ کردن فونت">A+</button>
               <span class="autosave-status" id="autosave-status">ذخیره خودکار فعال</span>
+            </div>
+
+            <!-- Scientific Paper Extra Toolbar -->
+            <div class="editor-toolbar academic-toolbar" id="academic-toolbar" role="toolbar" aria-label="ابزارهای مقاله علمی" hidden>
+              <span class="academic-label">🔬 ابزار مقاله:</span>
+              <button type="button" class="tool-btn" data-acad="abstract" title="درج چکیده">چکیده</button>
+              <button type="button" class="tool-btn" data-acad="keywords" title="درج کلیدواژه‌ها">کلیدواژه</button>
+              <button type="button" class="tool-btn" data-acad="citation" title="درج ارجاع">[1] ارجاع</button>
+              <button type="button" class="tool-btn" data-acad="formula" title="فرمول ریاضی">$LaTeX$</button>
+              <button type="button" class="tool-btn" data-acad="table" title="درج جدول">جدول</button>
+              <button type="button" class="tool-btn" data-acad="footnote" title="درج پاورقی">پاورقی</button>
+              <button type="button" class="tool-btn" data-acad="reference" title="افزودن منبع">منبع</button>
+              <button type="button" class="tool-btn" data-acad="template" title="درج قالب کامل مقاله">قالب کامل</button>
             </div>
 
             <textarea

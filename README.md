@@ -35,7 +35,7 @@ It is a complete product, live at **[hamnevesht.ir](https://hamnevesht.ir)**, bu
 **Racing**
 - Rooms for **2 to 4 writers** with a room code (`HN-XXXX`) or invite link, lobby chat and a host-only "close room" control
 - **Live peer-to-peer sync** over WebRTC (PeerJS): word counts, progress, `WPM` and "typing / thinking" status for every writer
-- **Writing rule** set by the host: anything, 3 to 10 words, a memory, a confession, or a rule of their own
+- **Writing rule** set by the host: anything, 3 to 10 words, a memory, a confession, a research paper (with citation and formula tools), or a rule of their own
 - **Word limit** up to 5,000 and **time** up to 7 days, from the list or typed in; the limit holds for everyone, the host too
 - Random topic wheel, ready-made prompts or your own topic
 - **Surprise challenge** (once per writer, 5-minute cooldown), confetti finish and one-click rematch
@@ -149,7 +149,7 @@ php -S localhost:8000
 
 - **اتاق‌های ۲ تا ۴ نفره** با کد اتاق (`HN-XXXX`) یا لینک دعوت، چت لابی و بستن کامل اتاق توسط میزبان
 - **همگام‌سازی زنده P2P** با WebRTC (PeerJS): تعداد کلمات، درصد پیشرفت، سرعت تایپ (`WPM`) و وضعیت «در حال نوشتن / فکر کردن»
-- **قانون نوشته** با میزبان: آزاد، ۳ تا ۱۰ کلمه‌ای، خاطره، اعترافی یا قانون دلخواه
+- **قانون نوشته** با میزبان: آزاد، ۳ تا ۱۰ کلمه‌ای، خاطره، اعترافی، مقاله علمی (با ابزار ارجاع و فرمول) یا قانون دلخواه
 - **حداکثر کلمه** تا ۵۰۰۰ و **زمان** تا ۷ روز، از لیست یا با ورود دستی؛ سقف کلمه برای خود میزبان هم هست
 - گردونه موضوع تصادفی، موضوع‌های آماده یا موضوع دلخواه
 - **چالش ناگهانی** (یک بار برای هر نفر، با کول‌داون ۵ دقیقه‌ای)، جشن پایان و مسابقه دوباره

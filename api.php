@@ -403,8 +403,8 @@ function respondThenContinue(array $data): void {
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// Suggested writing rules the admin can take off the site and put back. No row means all of them.
-const WRITING_RULES = ['tiny' => '۳ تا ۱۰ کلمه‌ای', 'memory' => 'خاطره', 'confession' => 'اعترافی'];
+// Suggested writing rules the admin turns on and off. No row yet means the first four; the paper starts off.
+const WRITING_RULES = ['free' => 'آزاد', 'tiny' => '۳ تا ۱۰ کلمه‌ای', 'memory' => 'خاطره', 'confession' => 'اعترافی', 'paper' => 'مقاله علمی'];
 
 function enabledRules(PDO $pdo): array {
   try {
@@ -412,7 +412,7 @@ function enabledRules(PDO $pdo): array {
   } catch (PDOException $e) {
     $value = false; // the table appears with the first change
   }
-  if ($value === false) return array_keys(WRITING_RULES);
+  if ($value === false) return ['free', 'tiny', 'memory', 'confession'];
   return array_values(array_intersect(array_keys(WRITING_RULES), json_decode((string)$value, true) ?: []));
 }
 
@@ -1274,7 +1274,7 @@ if ($action === 'admin_rule' && $method === 'POST') {
     value VARCHAR(2000) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
   $pdo->prepare("REPLACE INTO hamghalam_settings (name, value) VALUES ('rules', ?)")->execute([json_encode(array_values($rules))]);
-  logAdmin($pdo, $name, ($on ? 'قانون نوشته را گذاشت: ' : 'قانون نوشته را برداشت: ') . WRITING_RULES[$rule]);
+  logAdmin($pdo, $name, ($on ? 'قانون نوشته را روشن کرد: ' : 'قانون نوشته را خاموش کرد: ') . WRITING_RULES[$rule]);
   respond(['ok' => true]);
 }
 

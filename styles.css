@@ -1949,6 +1949,7 @@ button.glb-row:hover { border-color: var(--accent); }
 [data-off~="publish"] #modal-publish-btn,
 [data-off~="ownTopic"] .custom-topic-row,
 [data-off~="chat"] #lobby-chat,
+[data-off~="report"] .report-btn,
 [data-off~="twist"] #send-twist-btn { display: none; }
 [data-off~="rooms"] .lobby-cards { grid-template-columns: minmax(0, 1fr); }
 
@@ -1989,3 +1990,6 @@ button.glb-row:hover { border-color: var(--accent); }
   .arena-tools .btn:nth-child(3n + 2) { transition-delay: 0.04s; }
   .arena-tools .btn:nth-child(3n + 1) { transition-delay: 0.08s; }
 }
+
+.profile-masked { margin: 0; color: var(--accent); }
+#person-report-btn { margin-top: 0.8rem; }

@@ -232,6 +232,10 @@ const ROOM = [
   ["twist", "چالش ناگهانی", ""]
 ];
 const LIMITS = [["maxWords", "سقف کلمه", "از ۱۰۰ تا ۱۰۰۰۰ کلمه"], ["maxDays", "سقف زمان، به روز", "از ۱ تا ۳۰ روز"]];
+const FILTER = [
+  ["filter", "فیلتر کلمه‌ها", "داستان، نام و معرفی، موضوع و قانون اتاق، و چت"],
+  ["report", "گزارش کاربران", "دکمهٔ گزارش روی داستان‌ها و پروفایل‌ها"]
+];
 const SITE = [
   ["rooms", "ساخت اتاق", "خاموش باشد، ورود به اتاق‌های موجود هنوز کار می‌کند"],
   ["solo", "فردنویسی", ""],
@@ -277,6 +281,79 @@ function renderSite() {
     ...RULES.map(([rule, title, detail]) => switchRow(title, detail, data.rules.includes(rule), "admin_rule", { rule, on: !data.rules.includes(rule) })));
   $("adm-room").replaceChildren(...LIMITS.map(limitRow), ...ROOM.map(siteRow));
   $("adm-site").replaceChildren(...SITE.map(siteRow));
+}
+
+function renderQueue() {
+  const list = $("adm-queue");
+  $("adm-waiting").textContent = data.queue.length ? `(${fa(data.queue.length)})` : "";
+  list.replaceChildren(...data.queue.map((q) => {
+    const id = Number(q.id);
+    const off = Number(q.off) === 1;
+    const story = q.kind === "story";
+    const decide = (hide) => (story ? ["admin_story", { id, op: hide ? "hide" : "show" }] : ["admin_profile", { id, masked: hide }]);
+    const why = [q.flag, q.reports.length ? `گزارش: ${q.reports.join("، ")}` : ""].filter(Boolean).join(" · ");
+    const r = row(story ? q.title : `${q.avatar} ${q.name}`, `${story ? `داستان از ${q.author_name}` : "پروفایل"} · ${off ? "الان پنهان است" : "الان دیده می‌شود"}`, [
+      button(off ? "برگرداندن" : "مشکلی ندارد", (b) => change(...decide(false), b, off ? "برگردانده شد." : "تأیید شد.")),
+      button(off ? "پنهان بماند" : "پنهان‌کردن", (b) => change(...decide(true), b, "پنهان ماند."))
+    ]);
+    if (why) r.firstChild.append(el("small", why, "adm-tag"));
+    const more = el("details");
+    const text = el("div", story ? q.content : q.bio || "معرفی ندارد");
+    text.dir = "auto";
+    more.append(el("summary", story ? "خواندن متن" : "دیدن معرفی"), text);
+    r.append(more);
+    return r;
+  }));
+  if (!data.queue.length) list.append(el("p", "چیزی منتظر نیست."));
+}
+
+function wordsRow([key, list]) {
+  const allow = key === "allow";
+  const detail = allow ? "عبارت‌هایی که هیچ‌وقت مشکل نیستند" : `${fa(list.red.length)} قرمز · ${fa(list.yellow.length)} زرد`;
+  const r = switchRow(list.label, detail, list.on, "admin_words", { key, on: !list.on });
+  const box = el("details", undefined, "adm-list");
+  const form = el("form");
+  const areas = (allow ? [["red", "استثناها"]] : [["red", "قرمز: پنهان شود"], ["yellow", "زرد: فقط خبر بده"]]).map(([level, label]) => {
+    const field = el("label", undefined, "field");
+    const area = el("textarea");
+    area.dir = "auto";
+    area.value = list[level].join("، ");
+    field.append(el("span", label), area);
+    form.append(field);
+    return [level, area];
+  });
+  const actions = el("div", undefined, "adm-filters");
+  const save = el("button", "ذخیره", "btn btn-primary btn-sm");
+  actions.append(save);
+  if (list.edited) {
+    actions.append(button("برگشت به فهرست اولیه", (b) => {
+      if (confirm(`تغییرهای تو در «${list.label}» پاک شود و فهرست اولیه برگردد؟`)) change("admin_words", { key, reset: true }, b, "فهرست اولیه برگشت.");
+    }));
+  }
+  form.append(actions);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    change("admin_words", { key, ...Object.fromEntries(areas.map(([level, area]) => [level, area.value])) }, save, `«${list.label}» ذخیره شد.`);
+  });
+  box.append(el("summary", "دیدن و ویرایش"), form);
+  r.append(box);
+  return r;
+}
+
+function renderFilter() {
+  renderQueue();
+  $("adm-filter-site").replaceChildren(...FILTER.map(siteRow), limitRow(["reports", "تعداد گزارش برای پنهان شدن", "از ۲ تا ۲۰ حساب مختلف"]));
+  $("adm-rescan").replaceChildren(row("نوشته‌های قبلی", "داستان‌ها و پروفایل‌هایی که پیش از این منتشر شده‌اند با فهرست فعلی بررسی شوند", [button("بررسی کن", async (b) => {
+    if (b.classList.contains("is-loading")) return;
+    try {
+      const out = await api("admin_rescan", {}, b);
+      await load();
+      say(`${fa(out.found)} مورد پیدا شد.`);
+    } catch (err) {
+      say(err.message);
+    }
+  })]));
+  $("adm-words").replaceChildren(...Object.entries(data.words).map(wordsRow));
 }
 
 function renderLog() {
@@ -331,6 +408,7 @@ function render() {
   renderUsers();
   renderStories();
   renderSite();
+  renderFilter();
   renderLog();
   renderSecurity();
 }
@@ -347,6 +425,15 @@ $("adm-search").addEventListener("input", renderUsers);
 $("adm-filter").addEventListener("change", renderUsers);
 $("adm-sort").addEventListener("change", renderUsers);
 $("adm-csv").addEventListener("click", downloadCsv);
+$("adm-try").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const out = await api("admin_check_text", { text: $("adm-try-text").value }, e.submitter);
+    $("adm-try-result").textContent = { red: `قرمز، پنهان می‌شود. ${out.flag}`, yellow: `زرد، می‌ماند و به تو خبر می‌دهد. ${out.flag}` }[out.level] || "مشکلی ندارد.";
+  } catch (err) {
+    say(err.message);
+  }
+});
 
 $("adm-login").addEventListener("submit", async (e) => {
   e.preventDefault();

@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=50">
   <script src="peerjs.min.js?v=1.5.4" defer></script>
   <script src="book-pdf.js?v=1" defer></script>
-  <script src="app.js?v=52" defer></script>
+  <script src="app.js?v=53" defer></script>
 </head>
 <body data-view="lobby" data-auth="guest">
   <header class="site-header">
@@ -391,6 +391,7 @@
             </div>
 
             <form id="profile-form" class="stack-form">
+              <p id="profile-masked" class="profile-masked" hidden>نام و معرفی‌ات تا بررسی مدیر برای دیگران پنهان است.</p>
               <div class="field">
                 <span>انتخاب تصویر</span>
                 <div class="avatar-picker" id="avatar-picker"></div>
@@ -484,6 +485,7 @@
             <div class="person-avatar" id="person-avatar" aria-hidden="true">✍️</div>
             <h1 id="person-name" dir="auto"></h1>
             <p id="person-bio" dir="auto"></p>
+            <button type="button" id="person-report-btn" class="btn person-back report-btn">گزارش پروفایل</button>
           </div>
         </div>
       </div>
@@ -593,6 +595,19 @@
     </div>
   </dialog>
 
+  <dialog id="report-modal" class="modal" aria-labelledby="report-title">
+    <div class="modal-inner">
+      <h2 id="report-title">چه مشکلی دارد؟</h2>
+      <div class="download-options">
+        <button type="button" class="btn btn-outline btn-lg" data-reason="insult">فحش یا توهین</button>
+        <button type="button" class="btn btn-outline btn-lg" data-reason="sexual">محتوای جنسی</button>
+        <button type="button" class="btn btn-outline btn-lg" data-reason="politics">سیاسی</button>
+        <button type="button" class="btn btn-outline btn-lg" data-reason="other">چیز دیگر</button>
+        <button type="button" id="report-close-btn" class="btn btn-ghost">انصراف</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- One book from a public profile -->
   <dialog id="book-modal" class="modal book-modal" aria-labelledby="book-modal-title">
     <div class="modal-inner">
@@ -601,6 +616,7 @@
       <p id="book-modal-text" class="book-text" dir="auto"></p>
       <div class="modal-actions">
         <button type="button" id="book-like-btn" class="btn btn-outline" aria-label="لایک">❤️ <span></span></button>
+        <button type="button" id="book-report-btn" class="btn btn-ghost report-btn">گزارش</button>
         <button type="button" id="book-close-btn" class="btn btn-outline">بستن</button>
       </div>
     </div>

@@ -126,7 +126,7 @@ const state = {
   players: [], // [{ id, name, avatar, words, isTyping, isHost, connected }]
   selectedTopic: TOPICS[0].title,
   wordGoal: 500,
-  durationMin: 15,
+  durationMin: 60,
   rule: "", // what the host asks everyone to write; empty means anything
   matchStarted: false,
   endTime: null,
@@ -1091,7 +1091,7 @@ function resumeSavedRoom(code, newName) {
   state.rule = saved.rule ?? ({ micro: TINY_RULE, scientific: PAPER_RULE }[saved.writingMode] || "");
   state.winnerId = saved.winnerId || null;
   state.winnerShown = state.winnerId;
-  state.durationMin = saved.durationMin || 15;
+  state.durationMin = saved.durationMin || 60;
   state.matchStarted = Boolean(saved.matchStarted);
   state.endTime = saved.endTime || null;
   state.bookTitle = saved.bookTitle || state.selectedTopic;
@@ -1667,8 +1667,9 @@ const site = {
   rooms: true, solo: true, signup: true, publish: true, likes: true, maxWords: 5000, maxDays: 7
 };
 const maxMinutes = () => site.maxDays * 1440;
-const WORD_CHOICES = () => [150, 250, 500, 1000, 2000, 3000, 4000, 5000].filter((n) => n < site.maxWords).concat(site.maxWords);
-const TIME_CHOICES = () => [10, 15, 30, 45, 60, 240, 360, 720, 1440, 4320, 10080].filter((n) => n < maxMinutes()).concat(maxMinutes());
+// A few examples; anything else up to the ceiling is typed in. The lowest ceilings are 100 words and 1 day.
+const WORD_CHOICES = () => [100, 500, 1000].filter((n) => n <= site.maxWords);
+const TIME_CHOICES = [60, 240, 720, 1440];
 const TINY_RULE = "۳ تا ۱۰ کلمه‌ای";
 const PAPER_RULE = "مقاله علمی"; // brings the citation and formula tools
 const RULES = { free: "", tiny: TINY_RULE, memory: "خاطره", confession: "اعترافی", paper: PAPER_RULE };
@@ -1681,7 +1682,7 @@ const ownValue = { rule: false, words: false, time: false };
 const faDigits = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 // Persian and Arabic keyboards type their own digits
 const typedNumber = (text) => Number(text.replace(/[۰-۹٠-٩]/g, (d) => d.charCodeAt(0) & 15).replace(/\D/g, ""));
-const wordLimits = () => state.rule === TINY_RULE ? { min: 3, max: 10, choices: [3, 5, 6, 8, 10] } : { min: 1, max: site.maxWords, choices: WORD_CHOICES() };
+const wordLimits = () => state.rule === TINY_RULE ? { min: 3, max: 10, choices: [3, 5, 10] } : { min: 1, max: site.maxWords, choices: WORD_CHOICES() };
 const timeUnit = (min) => [1440, 60].find((unit) => min % unit === 0) || 1;
 const timeLabel = (min) => `${faDigits(min / timeUnit(min))} ${{ 1: "دقیقه", 60: "ساعت", 1440: "روز" }[timeUnit(min)]}`;
 
@@ -1700,13 +1701,12 @@ const ruleChoices = () => {
 // The host's room keeps to what the site allows now, also when it was made under other limits.
 function fitSettings() {
   if (!site.ownRule && !ruleChoices().some(([value]) => value === state.rule)) setRule(ruleChoices()[0][0]);
-  const fit = (value, choices, own) => {
-    const top = choices[choices.length - 1];
-    if (own || choices.includes(value)) return Math.min(value, top);
-    return choices.filter((n) => n <= value).pop() || choices[0];
-  };
-  state.wordGoal = fit(state.wordGoal, wordLimits().choices, site.ownWords);
-  state.durationMin = fit(state.durationMin, TIME_CHOICES(), site.ownTime);
+  const fit = (value, max, choices, own) => own ? Math.min(value, max) : choices.filter((n) => n <= value).pop() || choices[0];
+  const { max, choices } = wordLimits();
+  state.wordGoal = fit(state.wordGoal, max, choices, site.ownWords);
+  // Time is in whole hours; rooms made earlier can hold minutes
+  const hours = Math.max(1, Math.round(state.durationMin / 60)) * 60;
+  state.durationMin = fit(hours, maxMinutes(), TIME_CHOICES, site.ownTime);
 }
 
 function takeSettings(msg) {
@@ -1744,7 +1744,7 @@ function renderSettings() {
   wordsInput.placeholder = `تا ${faDigits(wordLimits().max)}`;
   if (document.activeElement !== wordsInput) wordsInput.value = localNumber(state.wordGoal);
 
-  const timeChoices = TIME_CHOICES().map((min) => [String(min), timeLabel(min)]);
+  const timeChoices = TIME_CHOICES.map((min) => [String(min), timeLabel(min)]);
   document.getElementById("custom-time").hidden = !renderChoice("time", timeChoices, state.durationMin, timeLabel(state.durationMin), "زمان دلخواه…", site.ownTime);
   const timeInput = document.getElementById("custom-time-n");
   const unit = document.getElementById("custom-time-unit");
@@ -1760,8 +1760,9 @@ function setRule(rule) {
   const before = usual(state.rule);
   state.rule = rule;
   if (usual(rule) !== before) {
-    state.wordGoal = Math.min(usual(rule), site.maxWords);
+    state.wordGoal = usual(rule);
     ownValue.words = false;
+    fitSettings();
   }
 }
 

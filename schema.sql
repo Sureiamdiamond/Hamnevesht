@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS hamghalam_rooms (
   opp_words INT UNSIGNED NOT NULL DEFAULT 0,
   status VARCHAR(24) NOT NULL DEFAULT 'active',
   updated_at BIGINT UNSIGNED NOT NULL,
+  writing_rule VARCHAR(80) DEFAULT NULL,
   UNIQUE KEY uniq_user_room (user_id, room_code),
   CONSTRAINT fk_hamghalam_rooms_user
     FOREIGN KEY (user_id) REFERENCES hamghalam_users(id)

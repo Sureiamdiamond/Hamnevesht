@@ -35,13 +35,11 @@ It is a complete product, live at **[hamnevesht.ir](https://hamnevesht.ir)**, bu
 **Racing**
 - Rooms for **2 to 4 writers** with a room code (`HN-XXXX`) or invite link, lobby chat and a host-only "close room" control
 - **Live peer-to-peer sync** over WebRTC (PeerJS): word counts, progress, `WPM` and "typing / thinking" status for every writer
-- **Three race formats**
-  - **Story:** 150 to 4,000 words, split into book chapters
-  - **Research paper:** 3,400 / 4,000 / 4,600 words, with citation and formula tools
-  - **Micro-fiction:** 3 to 10 words in 10, 20 or 30 minutes, with a hard word limit
+- **Writing rule** set by the host: anything, 3 to 10 words, a memory, a confession, or a rule of their own
+- **Word limit** up to 5,000 and **time** up to 7 days, from the list or typed in; the limit holds for everyone, the host too
 - Random topic wheel, ready-made prompts or your own topic
 - **Surprise challenge** (once per writer, 5-minute cooldown), confetti finish and one-click rematch
-- **Solo practice** with sample opponents, no account needed
+- **Solo writing** with sample opponents
 
 **Writing**
 - Distraction-free editor with headings, bold / italic, dialogue and quote helpers, scene breaks and font size controls
@@ -117,7 +115,7 @@ cp config.example.php config.php   # then fill in your database credentials
 2. Edit `config.php`: `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, and optionally `MAIL_FROM` and `SITE_URL` for verification and reset emails.
 3. Upload the files to your web root and open the site.
 
-For a quick local look at the interface (solo practice works without a database):
+For a quick local look at the interface (without a database, accounts are kept in the browser):
 
 ```bash
 php -S localhost:8000
@@ -151,10 +149,11 @@ php -S localhost:8000
 
 - **اتاق‌های ۲ تا ۴ نفره** با کد اتاق (`HN-XXXX`) یا لینک دعوت، چت لابی و بستن کامل اتاق توسط میزبان
 - **همگام‌سازی زنده P2P** با WebRTC (PeerJS): تعداد کلمات، درصد پیشرفت، سرعت تایپ (`WPM`) و وضعیت «در حال نوشتن / فکر کردن»
-- **سه قالب مسابقه:** داستان (۱۵۰ تا ۴۰۰۰ کلمه با فصل‌بندی کتاب)، مقاله علمی (۳۴۰۰ / ۴۰۰۰ / ۴۶۰۰ کلمه با ابزار ارجاع و فرمول) و داستان کلمه‌ای (۳ تا ۱۰ کلمه در ۱۰، ۲۰ یا ۳۰ دقیقه)
+- **قانون نوشته** با میزبان: آزاد، ۳ تا ۱۰ کلمه‌ای، خاطره، اعترافی یا قانون دلخواه
+- **حداکثر کلمه** تا ۵۰۰۰ و **زمان** تا ۷ روز، از لیست یا با ورود دستی؛ سقف کلمه برای خود میزبان هم هست
 - گردونه موضوع تصادفی، موضوع‌های آماده یا موضوع دلخواه
 - **چالش ناگهانی** (یک بار برای هر نفر، با کول‌داون ۵ دقیقه‌ای)، جشن پایان و مسابقه دوباره
-- **تمرین تنهایی** با رقیب‌های آزمایشی، بدون ثبت‌نام
+- **فردنویسی** با رقیب‌های آزمایشی
 - ویرایشگر بی‌حواس‌پرتی با تیتر، بولد و ایتالیک، دیالوگ و نقل‌قول، ذخیره خودکار، حالت تمرکز و **دانلود کتاب به صورت PDF**
 - حساب کاربری با تأیید ایمیل، بازیابی رمز، پروفایل، ۱۱ آواتار و ۸ اچیومنت
 - خواندن نوشته‌های هم و رأی خلاقیت، **گالری عمومی** با لایک، **جدول برترین نویسندگان** و نمایش یا پنهان کردن هر داستان در پروفایل

@@ -320,11 +320,11 @@ function renderQueue() {
 
 function wordsRow([key, list]) {
   const allow = key === "allow";
-  const detail = allow ? "عبارت‌هایی که هیچ‌وقت مشکل نیستند" : `${fa(list.red.length)} قرمز · ${fa(list.yellow.length)} زرد`;
+  const detail = allow ? "عبارت‌هایی که هیچ‌وقت مشکل نیستند" : `${fa(list.red.length)} قرمز · ${fa(list.yellow.length)} زرد · ${fa(list.mild.length)} کرم`;
   const r = switchRow(list.label, detail, list.on, "admin_words", { key, on: !list.on });
   const box = el("details", undefined, "adm-list");
   const form = el("form");
-  const areas = (allow ? [["red", "استثناها"]] : [["red", "قرمز: پنهان شود"], ["yellow", "زرد: فقط خبر بده"]]).map(([level, label]) => {
+  const areas = (allow ? [["red", "استثناها"]] : [["red", "قرمز: هیچ‌جا مجاز نیست"], ["yellow", "زرد: در داستان بماند و به من خبر بده"], ["mild", "کرم: در داستان آزاد است"]]).map(([level, label]) => {
     const field = el("label", undefined, "field");
     const area = el("textarea");
     area.dir = "auto";
@@ -440,7 +440,11 @@ $("adm-try").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
     const out = await api("admin_check_text", { text: $("adm-try-text").value }, e.submitter);
-    $("adm-try-result").textContent = { red: `قرمز، پنهان می‌شود. ${out.flag}`, yellow: `زرد، می‌ماند و به تو خبر می‌دهد. ${out.flag}` }[out.level] || "مشکلی ندارد.";
+    $("adm-try-result").textContent = {
+      red: `در داستان: قرمز، پنهان می‌شود. جاهای دیگر: پذیرفته نمی‌شود. (${out.flag})`,
+      yellow: `در داستان: زرد، می‌ماند و به تو خبر می‌دهد. جاهای دیگر: پذیرفته نمی‌شود. (${out.flag})`,
+      mild: `در داستان: کرم، آزاد است. جاهای دیگر: پذیرفته نمی‌شود. (${out.flag})`
+    }[out.level] || "همه‌جا آزاد است.";
   } catch (err) {
     say(err.message);
   }

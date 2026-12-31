@@ -459,6 +459,7 @@ function saveSetting(PDO $pdo, string $name, array $value): void {
 // ---- Word filter and reports ----
 // The lists start as words.php; a category the admin has edited is saved in the setting "words".
 const ZWNJ = "\u{200C}";
+const WORD_LEVELS = ['red', 'yellow', 'mild'];
 const RULE_WORDS = 'این متن کلمه‌ای دارد که در هم‌نوشت مجاز نیست. تغییرش بده.';
 
 function wordLists(PDO $pdo): array {
@@ -474,7 +475,7 @@ function wordLists(PDO $pdo): array {
     $mine = $saved[$key] ?? [];
     $lists[$key]['on'] = (bool)($mine['on'] ?? true);
     $lists[$key]['edited'] = isset($mine['red']);
-    foreach (['red', 'yellow'] as $level) $lists[$key][$level] = $mine[$level] ?? $list[$level];
+    foreach (WORD_LEVELS as $level) $lists[$key][$level] = $mine[$level] ?? $list[$level];
   }
   return $lists;
 }
@@ -521,17 +522,18 @@ function listPattern(array $words): string {
   return $parts ? '(^|[^\p{L}\p{N}])(' . implode('|', $parts) . ')(?![\p{L}\p{N}])' : '';
 }
 
-// Every enabled category's red words, for the chat, which never passes through the server.
+// Every enabled category's words, for the chat, which never passes through the server. Only stories may use the softer ones.
 function chatFilter(PDO $pdo): array {
   if (!siteSettings($pdo)['filter']) return ['allow' => '', 'red' => ''];
   $lists = wordLists($pdo);
   $red = [];
-  foreach ($lists as $key => $list) if ($key !== 'allow' && $list['on']) $red = array_merge($red, $list['red']);
+  foreach ($lists as $key => $list) if ($key !== 'allow' && $list['on']) $red = array_merge($red, $list['red'], $list['yellow'], $list['mild']);
   return ['allow' => $lists['allow']['on'] ? listPattern($lists['allow']['red']) : '', 'red' => listPattern($red)];
 }
 
-// Returns [level, note]: level is '', 'yellow' or 'red', and the note names the words for the admin.
-function checkText(PDO $pdo, string $text): array {
+// Returns [level, note]: level is '', 'mild', 'yellow' or 'red', and the note names the words for the admin.
+// Only a story gets the softer levels; anywhere else every listed word is red.
+function checkText(PDO $pdo, string $text, bool $story): array {
   if (!siteSettings($pdo)['filter']) return ['', ''];
   $lists = wordLists($pdo);
   $text = plainText($text);
@@ -539,7 +541,7 @@ function checkText(PDO $pdo, string $text): array {
   if ($lists['allow']['on'] && ($allow = listPattern($lists['allow']['red'])) !== '') {
     $text = preg_replace("/{$allow}/u", '$1|', $text) ?? $text;
   }
-  foreach (['red', 'yellow'] as $level) {
+  foreach (WORD_LEVELS as $level) {
     $notes = [];
     foreach ($lists as $key => $list) {
       if ($key === 'allow' || !$list['on'] || ($pattern = listPattern($list[$level])) === '') continue;
@@ -548,7 +550,7 @@ function checkText(PDO $pdo, string $text): array {
       if ($hits === false) return ['red', 'فیلتر نتوانست این متن را بررسی کند'];
       if ($hits) $notes[] = $list['label'] . ': ' . implode('، ', array_slice(array_unique($found[2]), 0, 5));
     }
-    if ($notes) return [$level, mb_substr(implode(' · ', $notes), 0, 250)];
+    if ($notes) return [$story ? $level : 'red', mb_substr(implode(' · ', $notes), 0, 250)];
   }
   return ['', ''];
 }
@@ -613,7 +615,7 @@ if ($action === 'signup' && $method === 'POST') {
   if (!$email || mb_strlen($email) > 120) respond(['ok' => false, 'error' => 'یک ایمیل درست بنویس.'], 400);
   if ($name === '' || $password === '') respond(['ok' => false, 'error' => 'لطفاً همه فیلدها را کامل کن.'], 400);
   ensureUserSchema($pdo);
-  [$level, $flag] = checkText($pdo, "{$name}\n{$avatar}");
+  [$level, $flag] = checkText($pdo, "{$name}\n{$avatar}", false);
   if ($level === 'red') respond(['ok' => false, 'error' => RULE_WORDS], 400);
   if (mb_strlen($password) < 8 || !preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password)) {
     respond(['ok' => false, 'error' => RULE_PASSWORD], 400);
@@ -807,7 +809,7 @@ if ($action === 'update_profile' && $method === 'POST') {
   $flag = $current['flag'];
   $reviewed = (int)$current['reviewed'];
   if ([$name, $bio, $avatar] !== [$current['name'], $current['bio'], $current['avatar']]) {
-    [$level, $flag] = checkText($pdo, "{$name}\n{$bio}\n{$avatar}");
+    [$level, $flag] = checkText($pdo, "{$name}\n{$bio}\n{$avatar}", false);
     if ($level === 'red') respond(['ok' => false, 'error' => RULE_WORDS], 400);
     $reviewed = 0;
   }
@@ -1096,7 +1098,8 @@ if ($action === 'publish_story' && $method === 'POST') {
     respond(['ok' => false, 'error' => 'در یک ساعت گذشته زیاد منتشر کرده‌ای. کمی بعد دوباره امتحان کن.'], 429);
   }
   // Red words keep it out of the gallery until the admin has read it.
-  [$level, $flag] = checkText($pdo, "{$title}\n{$topic}\n{$content}");
+  [$level, $flag] = checkText($pdo, "{$title}\n{$topic}\n{$content}", true);
+  if ($level === 'mild') $flag = '';
   $held = $level === 'red';
   $now = (int)(microtime(true) * 1000);
   $stmt = $pdo->prepare('INSERT INTO hamghalam_gallery (user_id, author_name, author_avatar, title, topic, content, word_count, likes, created_at, blocked, flag) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)');
@@ -1513,7 +1516,7 @@ if ($action === 'admin_words' && $method === 'POST') {
   $label = $lists[$key]['label'];
   $saved = [];
   foreach ($lists as $k => $list) {
-    $saved[$k] = ['on' => $list['on']] + ($list['edited'] ? ['red' => $list['red'], 'yellow' => $list['yellow']] : []);
+    $saved[$k] = ['on' => $list['on']] + ($list['edited'] ? array_intersect_key($list, array_flip(WORD_LEVELS)) : []);
   }
   if (isset($body['on'])) {
     $saved[$key]['on'] = (bool)$body['on'];
@@ -1522,7 +1525,7 @@ if ($action === 'admin_words' && $method === 'POST') {
     $saved[$key] = ['on' => $saved[$key]['on']];
     $what = 'به فهرست اولیه برگرداند';
   } else {
-    foreach (['red', 'yellow'] as $level) {
+    foreach (WORD_LEVELS as $level) {
       $words = preg_split('/[،,\n]+/u', mb_substr((string)($body[$level] ?? ''), 0, 30000));
       $words = array_values(array_unique(array_filter(array_map('trim', $words), fn($w) => $w !== '')));
       foreach ($words as $w) {
@@ -1542,7 +1545,7 @@ if ($action === 'admin_words' && $method === 'POST') {
 
 if ($action === 'admin_check_text' && $method === 'POST') {
   requireAdmin($pdo);
-  [$level, $flag] = checkText($pdo, mb_substr((string)(readJsonBody()['text'] ?? ''), 0, 20000));
+  [$level, $flag] = checkText($pdo, mb_substr((string)(readJsonBody()['text'] ?? ''), 0, 20000), true);
   respond(['ok' => true, 'level' => $level, 'flag' => $flag]);
 }
 
@@ -1557,7 +1560,8 @@ if ($action === 'admin_rescan' && $method === 'POST') {
   // By id, a few at a time: long stories don't have to fit in memory together.
   for ($last = 0; $rows = $pdo->query("SELECT id, title, topic, content FROM hamghalam_gallery WHERE reviewed = 0 AND id > {$last} ORDER BY id LIMIT 50")->fetchAll();) {
     foreach ($rows as $row) {
-      [$level, $flag] = checkText($pdo, "{$row['title']}\n{$row['topic']}\n{$row['content']}");
+      [$level, $flag] = checkText($pdo, "{$row['title']}\n{$row['topic']}\n{$row['content']}", true);
+      if ($level === 'mild') $level = $flag = '';
       $save->execute([$flag, $level === 'red' ? 1 : 0, $row['id']]);
       $found += $level !== '' ? 1 : 0;
       $last = (int)$row['id'];
@@ -1565,7 +1569,7 @@ if ($action === 'admin_rescan' && $method === 'POST') {
   }
   $save = $pdo->prepare('UPDATE hamghalam_users SET flag = ?, masked = GREATEST(masked, ?) WHERE id = ?');
   foreach ($pdo->query('SELECT id, name, bio, avatar FROM hamghalam_users WHERE reviewed = 0')->fetchAll() as $row) {
-    [$level, $flag] = checkText($pdo, "{$row['name']}\n{$row['bio']}\n{$row['avatar']}");
+    [$level, $flag] = checkText($pdo, "{$row['name']}\n{$row['bio']}\n{$row['avatar']}", false);
     $save->execute([$flag, $level === 'red' ? 1 : 0, $row['id']]);
     $found += $level !== '' ? 1 : 0;
   }

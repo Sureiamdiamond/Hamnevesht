@@ -416,27 +416,57 @@ function enabledRules(PDO $pdo): array {
   return array_values(array_intersect(array_keys(WRITING_RULES), json_decode((string)$value, true) ?: []));
 }
 
+// Parts of the site the admin controls. Anything not saved keeps the value here.
+const SITE_SWITCHES = [
+  'ownRule' => 'قانون دلخواه میزبان', 'ownWords' => 'ورود دستی تعداد کلمه', 'ownTime' => 'ورود دستی زمان', 'ownTopic' => 'موضوع دلخواه',
+  'chat' => 'گفتگوی اتاق', 'twist' => 'چالش ناگهانی',
+  'rooms' => 'ساخت اتاق', 'solo' => 'فردنویسی', 'signup' => 'ثبت‌نام', 'publish' => 'انتشار در گالری', 'likes' => 'لایک گالری',
+];
+// name => [label, smallest, largest, value until the admin changes it]
+const SITE_LIMITS = ['maxWords' => ['سقف کلمه', 100, 10000, 5000], 'maxDays' => ['سقف زمان (روز)', 1, 30, 7]];
+
+function siteSettings(PDO $pdo): array {
+  try {
+    $saved = json_decode((string)$pdo->query("SELECT value FROM hamghalam_settings WHERE name = 'site'")->fetchColumn(), true) ?: [];
+  } catch (PDOException $e) {
+    $saved = []; // the table appears with the first change
+  }
+  $site = [];
+  foreach (SITE_SWITCHES as $key => $label) $site[$key] = (bool)($saved[$key] ?? true);
+  foreach (SITE_LIMITS as $key => [, $min, $max, $usual]) $site[$key] = max($min, min($max, (int)($saved[$key] ?? $usual)));
+  return $site;
+}
+
+function saveSetting(PDO $pdo, string $name, array $value): void {
+  $pdo->exec('CREATE TABLE IF NOT EXISTS hamghalam_settings (
+    name VARCHAR(40) NOT NULL PRIMARY KEY,
+    value VARCHAR(2000) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+  $pdo->prepare('REPLACE INTO hamghalam_settings (name, value) VALUES (?, ?)')->execute([$name, json_encode($value)]);
+}
+
 if ($action === 'me') {
   $uid = currentUserId();
   if (!$uid) {
-    respond(['ok' => true, 'user' => null, 'history' => [], 'rules' => enabledRules($pdo)]);
+    respond(['ok' => true, 'user' => null, 'history' => [], 'rules' => enabledRules($pdo), 'site' => siteSettings($pdo)]);
   }
   $stmt = $pdo->prepare('SELECT * FROM hamghalam_users WHERE id = ?');
   $stmt->execute([$uid]);
   $user = $stmt->fetch();
   if (!$user) {
     unset($_SESSION['hamghalam_user_id']);
-    respond(['ok' => true, 'user' => null, 'history' => [], 'rules' => enabledRules($pdo)]);
+    respond(['ok' => true, 'user' => null, 'history' => [], 'rules' => enabledRules($pdo), 'site' => siteSettings($pdo)]);
   }
   respond([
     'ok' => true,
     'user' => formatUserRow($user),
     'history' => fetchUserHistory($pdo, $uid),
-    'rules' => enabledRules($pdo),
+    'rules' => enabledRules($pdo), 'site' => siteSettings($pdo),
   ]);
 }
 
 if ($action === 'signup' && $method === 'POST') {
+  if (!siteSettings($pdo)['signup']) respond(['ok' => false, 'error' => 'ثبت‌نام فعلاً بسته است.'], 403);
   $body = readJsonBody();
   $name = mb_substr(trim((string)($body['name'] ?? '')), 0, 24);
   $email = cleanEmail($body['email'] ?? ($body['identifier'] ?? ''));
@@ -888,6 +918,7 @@ if ($action === 'set_story_visibility' && $method === 'POST') {
 if ($action === 'publish_story' && $method === 'POST') {
   $uid = currentUserId();
   if (!$uid) respond(['ok' => false, 'error' => 'برای انتشار در گالری، اول وارد حسابت شو.'], 401);
+  if (!siteSettings($pdo)['publish']) respond(['ok' => false, 'error' => 'انتشار در گالری فعلاً بسته است.'], 403);
   ensureGalleryTable($pdo);
   $b = readJsonBody();
   $title = mb_substr(trim((string)($b['title'] ?? '')), 0, 160);
@@ -923,6 +954,7 @@ if ($action === 'publish_story' && $method === 'POST') {
 if ($action === 'like_story' && $method === 'POST') {
   $uid = currentUserId();
   if (!$uid) respond(['ok' => false, 'error' => 'ابتدا وارد حساب کاربری شو.'], 401);
+  if (!siteSettings($pdo)['likes']) respond(['ok' => false, 'error' => 'لایک فعلاً بسته است.'], 403);
   ensureGalleryTable($pdo);
   $b = readJsonBody();
   $id = (int)($b['id'] ?? 0);
@@ -1163,7 +1195,7 @@ if ($action === 'admin_data') {
     'stories' => $pdo->query('SELECT id, user_id, author_name, title, content, word_count, likes, created_at, hidden, blocked
       FROM hamghalam_gallery ORDER BY created_at DESC LIMIT 200')->fetchAll(),
     'log' => $pdo->query('SELECT admin, what, created_at FROM hamghalam_admin_log ORDER BY id DESC LIMIT 100')->fetchAll(),
-    'rules' => enabledRules($pdo),
+    'rules' => enabledRules($pdo), 'site' => siteSettings($pdo),
     'twoStep' => $admin['totp_secret'] !== '',
     'backupLeft' => count(json_decode($admin['backup_codes'], true) ?: []),
   ]);
@@ -1269,12 +1301,30 @@ if ($action === 'admin_rule' && $method === 'POST') {
   $on = !empty($body['on']);
   $rules = array_diff(enabledRules($pdo), [$rule]);
   if ($on) $rules[] = $rule;
-  $pdo->exec('CREATE TABLE IF NOT EXISTS hamghalam_settings (
-    name VARCHAR(40) NOT NULL PRIMARY KEY,
-    value VARCHAR(2000) NOT NULL
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
-  $pdo->prepare("REPLACE INTO hamghalam_settings (name, value) VALUES ('rules', ?)")->execute([json_encode(array_values($rules))]);
+  saveSetting($pdo, 'rules', array_values($rules));
   logAdmin($pdo, $name, ($on ? 'قانون نوشته را روشن کرد: ' : 'قانون نوشته را خاموش کرد: ') . WRITING_RULES[$rule]);
+  respond(['ok' => true]);
+}
+
+if ($action === 'admin_site' && $method === 'POST') {
+  $name = requireAdmin($pdo);
+  $body = readJsonBody();
+  $key = (string)($body['key'] ?? '');
+  $site = siteSettings($pdo);
+  if (isset(SITE_SWITCHES[$key])) {
+    $site[$key] = !empty($body['value']);
+    $what = ($site[$key] ? 'روشن کرد: ' : 'خاموش کرد: ') . SITE_SWITCHES[$key];
+  } elseif (isset(SITE_LIMITS[$key])) {
+    [$label, $min, $max] = SITE_LIMITS[$key];
+    $value = (int)($body['value'] ?? 0);
+    if ($value < $min || $value > $max) respond(['ok' => false, 'error' => "{$label} باید بین {$min} و {$max} باشد."], 400);
+    $site[$key] = $value;
+    $what = "{$label} را گذاشت: {$value}";
+  } else {
+    respond(['ok' => false, 'error' => 'درخواست نامعتبر است.'], 400);
+  }
+  saveSetting($pdo, 'site', $site);
+  logAdmin($pdo, $name, $what);
   respond(['ok' => true]);
 }
 

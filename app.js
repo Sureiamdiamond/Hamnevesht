@@ -1196,6 +1196,7 @@ function cleanupNetwork() {
 // Create Room (Host)
 document.getElementById("create-room-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!site.rooms) { showToast("ساخت اتاق فعلاً بسته است."); return; }
   if (!loadProfile()) {
     showToast("برای ساخت اتاق ابتدا وارد حساب کاربری خود شو.");
     openAuthModal("login");
@@ -1333,7 +1334,7 @@ function finishJoin() {
 let afterAuth = null;
 function askForAccount(buttonId) {
   if (loadProfile()) return false;
-  openAuthModal("signup");
+  openAuthModal(site.signup ? "signup" : "login");
   afterAuth = buttonId;
   return true;
 }
@@ -1550,9 +1551,7 @@ function enterRoomUI() {
   document.getElementById("custom-topic-input").disabled = isGuest;
   document.getElementById("apply-custom-topic-btn").disabled = isGuest;
   if (!isGuest) {
-    // A room saved under the older, wider limits
-    state.wordGoal = Math.min(state.wordGoal, wordLimits().max);
-    state.durationMin = Math.min(state.durationMin, MAX_MINUTES);
+    fitSettings();
   }
   ownValue.rule = ownValue.words = ownValue.time = false;
   renderSettings();
@@ -1662,10 +1661,14 @@ document.getElementById("setting-max-players").addEventListener("change", (e) =>
 });
 
 // Room settings: a list of suggestions, plus the host's own value. Guests only read them.
-const MAX_WORDS = 5000;
-const MAX_MINUTES = 7 * 24 * 60;
-const WORD_CHOICES = [150, 250, 500, 1000, 2000, 3000, 4000, 5000];
-const TIME_CHOICES = [10, 15, 30, 45, 60, 240, 360, 720, 1440, 4320, 10080];
+// The admin panel sets these; the server sends the real ones with "me".
+const site = {
+  ownRule: true, ownWords: true, ownTime: true, ownTopic: true, chat: true, twist: true,
+  rooms: true, solo: true, signup: true, publish: true, likes: true, maxWords: 5000, maxDays: 7
+};
+const maxMinutes = () => site.maxDays * 1440;
+const WORD_CHOICES = () => [150, 250, 500, 1000, 2000, 3000, 4000, 5000].filter((n) => n < site.maxWords).concat(site.maxWords);
+const TIME_CHOICES = () => [10, 15, 30, 45, 60, 240, 360, 720, 1440, 4320, 10080].filter((n) => n < maxMinutes()).concat(maxMinutes());
 const TINY_RULE = "۳ تا ۱۰ کلمه‌ای";
 const PAPER_RULE = "مقاله علمی"; // brings the citation and formula tools
 const RULES = { free: "", tiny: TINY_RULE, memory: "خاطره", confession: "اعترافی", paper: PAPER_RULE };
@@ -1678,12 +1681,32 @@ const ownValue = { rule: false, words: false, time: false };
 const faDigits = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 // Persian and Arabic keyboards type their own digits
 const typedNumber = (text) => Number(text.replace(/[۰-۹٠-٩]/g, (d) => d.charCodeAt(0) & 15).replace(/\D/g, ""));
-const wordLimits = () => state.rule === TINY_RULE ? { min: 3, max: 10, choices: [3, 5, 6, 8, 10] } : { min: 1, max: MAX_WORDS, choices: WORD_CHOICES };
+const wordLimits = () => state.rule === TINY_RULE ? { min: 3, max: 10, choices: [3, 5, 6, 8, 10] } : { min: 1, max: site.maxWords, choices: WORD_CHOICES() };
 const timeUnit = (min) => [1440, 60].find((unit) => min % unit === 0) || 1;
 const timeLabel = (min) => `${faDigits(min / timeUnit(min))} ${{ 1: "دقیقه", 60: "ساعت", 1440: "روز" }[timeUnit(min)]}`;
 
 function applyOfferedRules() {
-  document.querySelectorAll(".modes [data-rule]").forEach((row) => { row.hidden = !offeredRules.includes(row.dataset.rule); });
+  document.querySelectorAll(".modes [data-rule]").forEach((row) => { row.hidden = row.dataset.rule === "own" ? !site.ownRule : !offeredRules.includes(row.dataset.rule); });
+  // styles.css hides what is switched off
+  document.body.dataset.off = Object.keys(site).filter((key) => site[key] === false).join(" ");
+}
+
+// With every suggestion off and own rules off too, anything goes.
+const ruleChoices = () => {
+  const on = Object.keys(RULES).filter((id) => offeredRules.includes(id));
+  return (on.length || site.ownRule ? on : ["free"]).map((id) => [RULES[id], RULES[id] || "آزاد"]);
+};
+
+// The host's room keeps to what the site allows now, also when it was made under other limits.
+function fitSettings() {
+  if (!site.ownRule && !ruleChoices().some(([value]) => value === state.rule)) setRule(ruleChoices()[0][0]);
+  const fit = (value, choices, own) => {
+    const top = choices[choices.length - 1];
+    if (own || choices.includes(value)) return Math.min(value, top);
+    return choices.filter((n) => n <= value).pop() || choices[0];
+  };
+  state.wordGoal = fit(state.wordGoal, wordLimits().choices, site.ownWords);
+  state.durationMin = fit(state.durationMin, TIME_CHOICES(), site.ownTime);
 }
 
 function takeSettings(msg) {
@@ -1693,14 +1716,14 @@ function takeSettings(msg) {
 }
 
 // Fills one list and returns whether the host's own field should show beside it.
-function renderChoice(key, choices, current, currentLabel, ownLabel) {
+function renderChoice(key, choices, current, currentLabel, ownLabel, ownAllowed) {
   const select = document.getElementById(`setting-${key}`);
   const isGuest = state.mode === "guest";
   const listed = choices.some(([value]) => value === String(current));
-  const own = !isGuest && (ownValue[key] || !listed);
+  const own = !isGuest && ownAllowed && (ownValue[key] || !listed);
   const options = [...choices];
   if (isGuest && !listed) options.push([String(current), currentLabel]);
-  if (!isGuest) options.push([OWN, ownLabel]);
+  if (!isGuest && ownAllowed) options.push([OWN, ownLabel]);
   select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
   select.value = own ? OWN : String(current);
   select.disabled = isGuest;
@@ -1708,8 +1731,8 @@ function renderChoice(key, choices, current, currentLabel, ownLabel) {
 }
 
 function renderSettings() {
-  const rules = Object.keys(RULES).filter((id) => offeredRules.includes(id)).map((id) => [RULES[id], RULES[id] || "آزاد"]);
-  const ownRule = renderChoice("rule", rules, state.rule, state.rule, "قانون دلخواه…");
+  const rules = ruleChoices();
+  const ownRule = renderChoice("rule", rules, state.rule, state.rule, "قانون دلخواه…", site.ownRule);
   const ruleInput = document.getElementById("custom-rule");
   ruleInput.hidden = !ownRule;
   if (document.activeElement !== ruleInput) ruleInput.value = state.rule;
@@ -1717,12 +1740,12 @@ function renderSettings() {
 
   const wordChoices = wordLimits().choices.map((n) => [String(n), `${faDigits(n)} کلمه`]);
   const wordsInput = document.getElementById("custom-words");
-  wordsInput.hidden = !renderChoice("words", wordChoices, state.wordGoal, `${faDigits(state.wordGoal)} کلمه`, "عدد دلخواه…");
+  wordsInput.hidden = !renderChoice("words", wordChoices, state.wordGoal, `${faDigits(state.wordGoal)} کلمه`, "عدد دلخواه…", site.ownWords);
   wordsInput.placeholder = `تا ${faDigits(wordLimits().max)}`;
   if (document.activeElement !== wordsInput) wordsInput.value = localNumber(state.wordGoal);
 
-  const timeChoices = TIME_CHOICES.map((min) => [String(min), timeLabel(min)]);
-  document.getElementById("custom-time").hidden = !renderChoice("time", timeChoices, state.durationMin, timeLabel(state.durationMin), "زمان دلخواه…");
+  const timeChoices = TIME_CHOICES().map((min) => [String(min), timeLabel(min)]);
+  document.getElementById("custom-time").hidden = !renderChoice("time", timeChoices, state.durationMin, timeLabel(state.durationMin), "زمان دلخواه…", site.ownTime);
   const timeInput = document.getElementById("custom-time-n");
   const unit = document.getElementById("custom-time-unit");
   if (document.activeElement !== timeInput && document.activeElement !== unit) {
@@ -1737,7 +1760,7 @@ function setRule(rule) {
   const before = usual(state.rule);
   state.rule = rule;
   if (usual(rule) !== before) {
-    state.wordGoal = usual(rule);
+    state.wordGoal = Math.min(usual(rule), site.maxWords);
     ownValue.words = false;
   }
 }
@@ -1788,12 +1811,12 @@ function readOwnTime() {
   const input = document.getElementById("custom-time-n");
   const unit = Number(document.getElementById("custom-time-unit").value);
   const typed = typedNumber(input.value);
-  if (typed * unit > MAX_MINUTES) {
-    input.value = localNumber(MAX_MINUTES / unit);
-    showToast("زمان حداکثر ۷ روز است.");
+  if (typed * unit > maxMinutes()) {
+    input.value = localNumber(maxMinutes() / unit);
+    showToast(`زمان حداکثر ${faDigits(site.maxDays)} روز است.`);
   }
   if (typed < 1) return; // still typing
-  state.durationMin = Math.min(typed * unit, MAX_MINUTES);
+  state.durationMin = Math.min(typed * unit, maxMinutes());
   syncSettingsSoon();
 }
 document.getElementById("custom-time-n").addEventListener("input", readOwnTime);
@@ -3329,6 +3352,7 @@ window.addEventListener("beforeunload", (e) => {
     remoteAuth.enabled = true;
     remoteAuth.user = me.user || null;
     remoteAuth.history = me.history || [];
+    if (me.site) Object.assign(site, me.site);
     if (Array.isArray(me.rules)) offeredRules = me.rules.filter((id) => id in RULES);
   } catch {
     remoteAuth.enabled = false;
@@ -4157,7 +4181,8 @@ async function loadGalleryView() {
     // Letting go after a hold is not a like.
     if (held) { held = false; return; }
     if (btn.classList.contains("is-liked")) return;
-    if (!loadProfile()) { openAuthModal("signup"); return; }
+    if (!site.likes) { showToast("لایک فعلاً بسته است."); return; }
+    if (!loadProfile()) { openAuthModal(site.signup ? "signup" : "login"); return; }
     try {
       const res = await apiRequest("like_story", { id: Number(btn.dataset.likeId) });
       btn.querySelector("span").textContent = String(res.likes);
@@ -4287,7 +4312,8 @@ document.getElementById("book-like-btn").addEventListener("click", async (e) => 
   const btn = e.currentTarget;
   const book = shownBook;
   if (!book || book.liked) return;
-  if (!loadProfile()) { openAuthModal("signup"); return; }
+  if (!site.likes) { showToast("لایک فعلاً بسته است."); return; }
+  if (!loadProfile()) { openAuthModal(site.signup ? "signup" : "login"); return; }
   try {
     book.likes = (await apiRequest("like_story", { id: Number(book.id) })).likes;
     book.liked = true;
@@ -4456,7 +4482,10 @@ PDF، برای خواندن و چاپ|PDF, to read and print
 دقیقه|min
 ساعت|hours
 روز|days
-زمان حداکثر ۷ روز است.|The time can be 7 days at most.
+ساخت اتاق فعلاً بسته است.|Making rooms is off for now.
+ثبت‌نام فعلاً بسته است.|Signing up is off for now.
+لایک فعلاً بسته است.|Likes are off for now.
+انتشار در گالری فعلاً بسته است.|Publishing is off for now.
 داستان|Story
 ظرفیت|Writers
 حداکثر کلمه|Word limit
@@ -4684,6 +4713,7 @@ const EN_PATTERNS = [
   [/^ظرفیت اتاق \((\d+) نفر\) تکمیل است\.$/, (m, n) => `The room is full (${n} writers).`],
   [/^کد اتاق (\S+) آماده است — نامت را بنویس و وارد شو!$/, (m, c) => `Room ${c} is ready. Enter your name and join.`],
   [/^🔥 فقط (\d+) کلمه تا سقف (\d+) کلمه مانده!$/, (m, r, g) => `🔥 Only ${r} words left before the ${g}-word limit!`],
+  [/^زمان حداکثر ([۰-۹]+) روز است\.$/, "The time can be $1 days at most."],
   [/^سقف این مسابقه (\d+) کلمه است\.$/, (m, n) => `This race is limited to ${n} words.`],
   [/^حداکثر (\d+) کلمه می‌شود گذاشت\.$/, (m, n) => `The limit can be ${n} words at most.`],
   [/^تا ([۰-۹]+)$/, "Up to $1"],

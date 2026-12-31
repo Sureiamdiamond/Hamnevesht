@@ -1940,3 +1940,14 @@ button.glb-row:hover { border-color: var(--accent); }
 .book-modal .modal-actions { position: sticky; bottom: 0; padding: 0.8rem 0; margin-bottom: -1rem; background: var(--surface); }
 #book-like-btn.is-liked { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) { .book { transition: none; } }
+
+/* Switched off in the admin panel (body data-off, set in app.js) */
+[data-off~="rooms"] #hero-room-btn,
+[data-off~="rooms"] .card-host,
+[data-off~="solo"] #start-demo-btn,
+[data-off~="signup"] #tab-signup,
+[data-off~="publish"] #modal-publish-btn,
+[data-off~="ownTopic"] .custom-topic-row,
+[data-off~="chat"] #lobby-chat,
+[data-off~="twist"] #send-twist-btn { display: none; }
+[data-off~="rooms"] .lobby-cards { grid-template-columns: minmax(0, 1fr); }

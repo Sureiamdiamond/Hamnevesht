@@ -224,13 +224,59 @@ const RULES = [
   ["paper", "مقاله علمی", "با ابزار ارجاع و فرمول"]
 ];
 
-function renderRules() {
-  $("adm-rules").replaceChildren(...RULES.map(([rule, title, detail]) => {
-    const on = data.rules.includes(rule);
-    return row(title, [detail, on ? "روشن" : "خاموش"].filter(Boolean).join(" · "), [
-      button(on ? "خاموش کردن" : "روشن کردن", (b) => change("admin_rule", { rule, on: !on }, b, on ? `«${title}» خاموش شد.` : `«${title}» روشن شد.`))
-    ]);
-  }));
+const ROOM = [
+  ["ownWords", "ورود دستی تعداد کلمه", "خاموش باشد، میزبان فقط از لیست انتخاب می‌کند"],
+  ["ownTime", "ورود دستی زمان", "خاموش باشد، میزبان فقط از لیست انتخاب می‌کند"],
+  ["ownTopic", "موضوع دلخواه", "خاموش باشد، فقط موضوع‌های آماده می‌مانند"],
+  ["chat", "گفتگوی اتاق", ""],
+  ["twist", "چالش ناگهانی", ""]
+];
+const LIMITS = [["maxWords", "سقف کلمه", "از ۱۰۰ تا ۱۰۰۰۰ کلمه"], ["maxDays", "سقف زمان، به روز", "از ۱ تا ۳۰ روز"]];
+const SITE = [
+  ["rooms", "ساخت اتاق", "خاموش باشد، ورود به اتاق‌های موجود هنوز کار می‌کند"],
+  ["solo", "فردنویسی", ""],
+  ["signup", "ثبت‌نام", "خاموش باشد، فقط حساب‌های موجود وارد می‌شوند"],
+  ["publish", "انتشار در گالری", "داستان‌های منتشرشده سر جایشان می‌مانند"],
+  ["likes", "لایک گالری", ""]
+];
+
+function switchRow(title, detail, on, action, body) {
+  const b = el("button", undefined, "adm-switch");
+  b.type = "button";
+  b.setAttribute("role", "switch");
+  b.setAttribute("aria-checked", String(on));
+  b.setAttribute("aria-label", title);
+  b.addEventListener("click", () => change(action, body, b, `«${title}» ${on ? "خاموش" : "روشن"} شد.`));
+  const r = row(title, detail, [b]);
+  r.classList.toggle("is-off", !on);
+  return r;
+}
+const siteRow = ([key, title, detail]) => switchRow(title, detail, data.site[key], "admin_site", { key, value: !data.site[key] });
+
+function limitRow([key, title, detail]) {
+  const input = el("input");
+  input.inputMode = "numeric";
+  input.maxLength = 6;
+  input.setAttribute("aria-label", title);
+  input.value = data.site[key].toLocaleString("fa-IR", { useGrouping: false });
+  const form = el("form", undefined, "adm-number");
+  const save = el("button", "ذخیره", "btn btn-outline btn-sm");
+  form.append(input, save);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    // Persian and Arabic keyboards type their own digits
+    const value = Number(input.value.replace(/[۰-۹٠-٩]/g, (d) => d.charCodeAt(0) & 15).replace(/\D/g, ""));
+    change("admin_site", { key, value }, save, `${title} شد ${value.toLocaleString("fa-IR", { useGrouping: false })}.`);
+  });
+  return row(title, detail, [form]);
+}
+
+function renderSite() {
+  $("adm-rules").replaceChildren(
+    siteRow(["ownRule", "قانون دلخواه میزبان", "میزبان بتواند قانون خودش را بنویسد"]),
+    ...RULES.map(([rule, title, detail]) => switchRow(title, detail, data.rules.includes(rule), "admin_rule", { rule, on: !data.rules.includes(rule) })));
+  $("adm-room").replaceChildren(...LIMITS.map(limitRow), ...ROOM.map(siteRow));
+  $("adm-site").replaceChildren(...SITE.map(siteRow));
 }
 
 function renderLog() {
@@ -284,7 +330,7 @@ function render() {
   ranking("adm-topics", data.topTopics.map((t) => `${t.topic}: ${fa(t.n)} بار`));
   renderUsers();
   renderStories();
-  renderRules();
+  renderSite();
   renderLog();
   renderSecurity();
 }

@@ -9,11 +9,11 @@
   <link rel="apple-touch-icon" href="icon.png?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=50">
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=51">
   <script src="peerjs.min.js?v=1.5.4" defer></script>
   <script src="book-pdf.js?v=1" defer></script>
-  <script src="app.js?v=53" defer></script>
+  <script src="app.js?v=54" defer></script>
 </head>
 <body data-view="lobby" data-auth="guest">
   <header class="site-header">
@@ -51,6 +51,7 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
+        <button type="button" id="sound-toggle" class="icon-btn" aria-label="صدای اعلان‌ها" title="صدای اعلان‌ها">🔊</button>
       </div>
     </div>
   </header>
@@ -61,21 +62,82 @@
       <div class="hero-band">
         <div class="container hero-grid">
           <div class="lobby-hero">
-            <h1 data-i18n="hero_title">یک موضوع، چند نویسنده؛ کی زودتر می‌نویسد؟</h1>
-            <p class="hero-desc" data-i18n="hero_desc">با دوستانت یک اتاق ۲ تا ۴ نفره بساز، موضوع را انتخاب کنید و هم‌زمان بنویسید. تعداد کلمه‌های هر نفر را زنده می‌بینی.</p>
+            <span class="hero-badge"><span class="hero-dot" aria-hidden="true"></span><span data-i18n="hero_badge">پلتفرم مسابقهٔ گروهی نوشتن</span></span>
+            <h1 data-i18n-html="hero_title_html">هرگز تنها ننویس.<br><span class="amber-text">نوشتن را به یک هنرِ هیجان‌انگیز</span> تبدیل کن.</h1>
+            <p class="hero-desc" data-i18n="hero_desc">پشتِ یک میزِ مشترک، زیر نورِ چراغ‌های کهربایی بنشین؛ با دو تا چهار نویسنده مسابقه بده و از فصل‌هایتان کتابی واقعی بساز.</p>
             <p id="invite-note" class="invite-note" hidden></p>
             <div class="hero-actions">
-              <button type="button" id="hero-room-btn" class="btn btn-primary btn-lg" data-i18n="hero_room">ساخت اتاق</button>
-              <button type="button" id="start-demo-btn" class="btn btn-on-blue btn-lg" data-i18n="hero_solo">فردنویسی</button>
+              <button type="button" id="hero-room-btn" class="btn btn-ink btn-lg" data-i18n="hero_room">ساخت اتاق</button>
+              <button type="button" id="start-demo-btn" class="btn btn-parchment btn-lg" data-i18n="hero_solo">فردنویسی</button>
             </div>
+            <p class="hero-note" data-i18n="gate_desc">حساب لازم است تا نوشته‌ها، تاریخچه مسابقه‌ها و نشان‌هایت ذخیره بمانند.</p>
           </div>
 
-          <figure class="race-sheet">
-            <figcaption>
-              <span><small data-i18n="sample_topic_label">نمونه یک مسابقه</small><strong data-i18n="sample_topic">آخرین کتاب‌فروشی زمین</strong></span>
-              <span class="race-clock" dir="ltr">08:42</span>
-            </figcaption>
-            <ol class="lanes">
+          <figure class="hero-art">
+            <div class="hero-art-glow" aria-hidden="true"></div>
+            <div class="hero-art-frame">
+              <img src="writing-room-hero.webp" alt="دو نویسنده کنار چراغی کهربایی پشت میز مشترک در اتاق واژه" width="2560" height="1346">
+            </div>
+          </figure>
+        </div>
+      </div>
+
+      <div class="container lobby-tools">
+        <div id="resume-banner" class="resume-banner" hidden>
+          <div>
+            <strong>مسابقه ناتمام داری!</strong>
+            <span id="resume-banner-info"></span>
+          </div>
+          <div class="resume-banner-actions">
+            <button type="button" id="resume-last-btn" class="btn btn-parchment btn-sm">ادامه نوشتن</button>
+            <button type="button" id="leave-last-btn" class="btn btn-outline btn-sm">ترک اتاق</button>
+            <button type="button" id="open-history-btn" class="btn btn-outline btn-sm">همه تاریخچه‌ها</button>
+          </div>
+        </div>
+
+        <div id="lobby-cards" class="lobby-cards" hidden>
+          <!-- Create Room -->
+          <div class="card card-host parchment ornate">
+            <span class="card-kicker" aria-hidden="true">✦</span>
+            <h2 data-i18n="create_title">ساخت اتاق جدید</h2>
+            <p class="card-desc" data-i18n="create_desc">یک اتاق اختصاصی بساز و کد یا لینک آن را برای دوستت بفرست تا وارد مسابقه شود.</p>
+            <form id="create-room-form" class="stack-form">
+              <label class="field">
+                <span data-i18n="writer_name_label">نام نویسنده (شما)</span>
+                <input type="text" id="host-name" placeholder="نام مورد نظر خود را وارد کنید" data-i18n-placeholder="ph_name" required maxlength="24">
+              </label>
+              <button type="submit" class="btn btn-ink btn-lg" data-i18n="create_btn">ساخت اتاق مسابقه</button>
+            </form>
+          </div>
+
+          <!-- Join Room -->
+          <div class="card card-guest glass-card">
+            <span class="card-kicker" aria-hidden="true">☕</span>
+            <h2 data-i18n="join_title">ورود به اتاق رقیب</h2>
+            <p class="card-desc" data-i18n="join_desc">کد اتاقی که دوستت فرستاده را وارد کن و مستقیم وارد صفحهٔ انتخاب موضوع شو.</p>
+            <form id="join-room-form" class="stack-form">
+              <label class="field">
+                <span data-i18n="writer_name_label">نام نویسنده (شما)</span>
+                <input type="text" id="guest-name" placeholder="نام مورد نظر خود را وارد کنید" data-i18n-placeholder="ph_name" required maxlength="24">
+              </label>
+              <label class="field">
+                <span data-i18n="room_code_label">کد اتاق</span>
+                <input type="text" id="join-code" placeholder="مثلاً: HN-4829" data-i18n-placeholder="ph_code" required maxlength="12" dir="ltr" class="code-input">
+              </label>
+              <button type="submit" class="btn btn-parchment btn-lg" data-i18n="join_btn">ورود به اتاق</button>
+              <p id="join-error" class="auth-error" role="alert" hidden></p>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <section class="container lobby-sample" aria-labelledby="sample-race-title">
+        <figure class="race-sheet">
+          <figcaption>
+            <span><small id="sample-race-title" data-i18n="sample_topic_label">نمونه یک مسابقه</small><strong data-i18n="sample_topic">آخرین کتاب‌فروشی زمین</strong></span>
+            <span class="race-clock" dir="ltr">08:42</span>
+          </figcaption>
+          <ol class="lanes">
             <li class="lane lane-a" style="--w:77%">
               <span class="lane-who"><span aria-hidden="true">🌙</span> <span data-i18n="sample_p1">سارا</span></span>
               <span class="lane-count"><strong>۳۸۶</strong> <span data-i18n="word_unit">کلمه</span></span>
@@ -91,78 +153,52 @@
               <span class="lane-count"><strong>۲۱۰</strong> <span data-i18n="word_unit">کلمه</span></span>
               <span class="ink-track"><span class="ink"></span></span>
             </li>
-            </ol>
-          </figure>
-        </div>
-      </div>
-
-      <div class="container lobby-tools">
-        <div id="resume-banner" class="resume-banner" hidden>
-          <div>
-            <strong>مسابقه ناتمام داری!</strong>
-            <span id="resume-banner-info"></span>
-          </div>
-          <div class="resume-banner-actions">
-            <button type="button" id="resume-last-btn" class="btn btn-primary btn-sm">ادامه نوشتن</button>
-            <button type="button" id="leave-last-btn" class="btn btn-outline btn-sm">ترک اتاق</button>
-            <button type="button" id="open-history-btn" class="btn btn-outline btn-sm">همه تاریخچه‌ها</button>
-          </div>
-        </div>
-
-        <div id="lobby-cards" class="lobby-cards" hidden>
-          <!-- Create Room -->
-          <div class="card card-host">
-            <h2 data-i18n="create_title">ساخت اتاق جدید</h2>
-            <p class="card-desc" data-i18n="create_desc">یک اتاق اختصاصی بساز و کد یا لینک آن را برای دوستت بفرست تا وارد مسابقه شود.</p>
-            <form id="create-room-form" class="stack-form">
-              <label class="field">
-                <span data-i18n="writer_name_label">نام نویسنده (شما)</span>
-                <input type="text" id="host-name" placeholder="نام مورد نظر خود را وارد کنید" data-i18n-placeholder="ph_name" required maxlength="24">
-              </label>
-              <button type="submit" class="btn btn-primary btn-lg" data-i18n="create_btn">ساخت اتاق مسابقه</button>
-            </form>
-          </div>
-
-          <!-- Join Room -->
-          <div class="card card-guest">
-            <h2 data-i18n="join_title">ورود به اتاق رقیب</h2>
-            <p class="card-desc" data-i18n="join_desc">کد اتاقی که دوستت فرستاده را وارد کن و مستقیم وارد صفحهٔ انتخاب موضوع شو.</p>
-            <form id="join-room-form" class="stack-form">
-              <label class="field">
-                <span data-i18n="writer_name_label">نام نویسنده (شما)</span>
-                <input type="text" id="guest-name" placeholder="نام مورد نظر خود را وارد کنید" data-i18n-placeholder="ph_name" required maxlength="24">
-              </label>
-              <label class="field">
-                <span data-i18n="room_code_label">کد اتاق</span>
-                <input type="text" id="join-code" placeholder="مثلاً: HN-4829" required maxlength="12" dir="ltr" class="code-input">
-              </label>
-              <button type="submit" class="btn btn-outline btn-lg" data-i18n="join_btn">ورود به اتاق</button>
-              <p id="join-error" class="auth-error" role="alert" hidden></p>
-            </form>
-          </div>
-        </div>
-      </div>
-
-      <div class="container lobby-about">
-        <div class="about-col">
-          <h2 data-i18n="steps_title">مسابقه چطور پیش می‌رود؟</h2>
-          <ol class="steps">
-            <li><strong data-i18n="step1_t">اتاق بساز</strong><span data-i18n="step1_d">کد یا لینک اتاق را برای دوستانت بفرست.</span></li>
-            <li><strong data-i18n="step2_t">موضوع و زمان را انتخاب کنید</strong><span data-i18n="step2_d">از موضوع‌های آماده، گردونه تصادفی یا موضوع دلخواه خودتان.</span></li>
-            <li><strong data-i18n="step3_t">بنویس و رأی بده</strong><span data-i18n="step3_d">آخر کار داستان همدیگر را بخوانید، رأی بدهید و داستانت را در گالری منتشر کن.</span></li>
           </ol>
+        </figure>
+      </section>
+
+      <section id="how" class="container lobby-how">
+        <h2 data-i18n="steps_title">مسابقه چطور پیش می‌رود؟</h2>
+        <ol class="steps">
+          <li class="step-card parchment ornate">
+            <span class="step-icon" aria-hidden="true">📜</span>
+            <strong data-i18n="step1_t">اتاق بساز</strong>
+            <span data-i18n="step1_d">کد یا لینک اتاق را برای دوستانت بفرست.</span>
+          </li>
+          <li class="step-card parchment ornate">
+            <span class="step-icon" aria-hidden="true">⚡</span>
+            <strong data-i18n="step2_t">موضوع و زمان را انتخاب کنید</strong>
+            <span data-i18n="step2_d">از موضوع‌های آماده، گردونه تصادفی یا موضوع دلخواه خودتان.</span>
+          </li>
+          <li class="step-card parchment ornate">
+            <span class="step-icon" aria-hidden="true">📖</span>
+            <strong data-i18n="step3_t">بنویس و رأی بده</strong>
+            <span data-i18n="step3_d">آخر کار داستان همدیگر را بخوانید، رأی بدهید و داستانت را در گالری منتشر کن.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="container lobby-modes" aria-labelledby="modes-title">
+        <h2 id="modes-title" data-i18n="rules_title">قانون نوشته با میزبان است</h2>
+        <dl class="modes">
+          <div class="mode-card glass-card" data-rule="tiny"><dt data-i18n="rule1_t">۳ تا ۱۰ کلمه‌ای</dt><dd data-i18n="rule1_d">یک داستان کامل در چند کلمه</dd></div>
+          <div class="mode-card glass-card" data-rule="memory"><dt data-i18n="rule2_t">خاطره</dt><dd data-i18n="rule2_d">چیزی که واقعاً برایت اتفاق افتاده</dd></div>
+          <div class="mode-card glass-card" data-rule="confession"><dt data-i18n="rule3_t">اعترافی</dt><dd data-i18n="rule3_d">چیزی که تا حالا به کسی نگفته‌ای</dd></div>
+          <div class="mode-card glass-card" data-rule="paper" hidden><dt data-i18n="rule5_t">مقاله علمی</dt><dd data-i18n="rule5_d">با ابزار ارجاع و فرمول</dd></div>
+          <div class="mode-card glass-card" data-rule="own"><dt data-i18n="rule4_t">قانون دلخواه</dt><dd data-i18n="rule4_d">هر قانونی که خودت بنویسی</dd></div>
+        </dl>
+      </section>
+
+      <section id="shelf" class="container lobby-shelf" aria-labelledby="shelf-title">
+        <div class="section-head">
+          <div>
+            <h2 id="shelf-title" data-i18n="shelf_title">قفسهٔ جامعه 📚</h2>
+            <p class="section-sub" data-i18n="shelf_sub">تازه‌ترین کتاب‌های هم‌نوشت</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" data-open-gallery data-i18n="shelf_more">دیدن همهٔ داستان‌ها</button>
         </div>
-        <div class="about-col">
-          <h2 data-i18n="rules_title">قانون نوشته با میزبان است</h2>
-          <dl class="modes">
-            <div data-rule="tiny"><dt data-i18n="rule1_t">۳ تا ۱۰ کلمه‌ای</dt><dd data-i18n="rule1_d">یک داستان کامل در چند کلمه</dd></div>
-            <div data-rule="memory"><dt data-i18n="rule2_t">خاطره</dt><dd data-i18n="rule2_d">چیزی که واقعاً برایت اتفاق افتاده</dd></div>
-            <div data-rule="confession"><dt data-i18n="rule3_t">اعترافی</dt><dd data-i18n="rule3_d">چیزی که تا حالا به کسی نگفته‌ای</dd></div>
-            <div data-rule="paper" hidden><dt data-i18n="rule5_t">مقاله علمی</dt><dd data-i18n="rule5_d">با ابزار ارجاع و فرمول</dd></div>
-            <div data-rule="own"><dt data-i18n="rule4_t">قانون دلخواه</dt><dd data-i18n="rule4_d">هر قانونی که خودت بنویسی</dd></div>
-          </dl>
-        </div>
-      </div>
+        <div id="lobby-shelf" class="shelf-track no-scrollbar"></div>
+      </section>
     </section>
 
     <!-- VIEW 2: ROOM & TOPIC SELECTION -->

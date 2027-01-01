@@ -330,8 +330,8 @@ updateSoundBtn();
 // Theme
 (function initTheme() {
   const saved = localStorage.getItem("hamketab_theme");
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.setAttribute("data-theme", saved || (prefersDark ? "dark" : "light"));
+  // The landing starts in the prototype's forest night; the sun button switches to parchment day.
+  document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
 })();
 
 document.getElementById("theme-toggle").addEventListener("click", () => {
@@ -3409,6 +3409,8 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+let lobbyShelfReady = false;
+
 // Init profile (PHP backend if available, else localStorage), history banner & invite link
 (async function initApp() {
   // Signing in before the server has answered would miss it: these wait, visibly.
@@ -3429,6 +3431,8 @@ window.addEventListener("beforeunload", (e) => {
   applyOfferedRules();
 
   syncProfileHeaderAndInputs();
+  lobbyShelfReady = true;
+  renderLobbyShelf();
   renderResumeBanner();
   openResetLink();
   const params = new URLSearchParams(window.location.search);
@@ -3553,10 +3557,18 @@ const I18N = {
     lang_btn: "EN",
     brand_fa: "هم‌نوشت",
     brand_en: "Hamnevesht",
-    hero_title: "یک موضوع، چند نویسنده؛ کی زودتر می‌نویسد؟",
-    hero_desc: "با دوستانت یک اتاق ۲ تا ۴ نفره بساز، موضوع را انتخاب کنید و هم‌زمان بنویسید. تعداد کلمه‌های هر نفر را زنده می‌بینی.",
+    hero_badge: "پلتفرم مسابقهٔ گروهی نوشتن",
+    hero_title: "هرگز تنها ننویس. نوشتن را به یک هنرِ هیجان‌انگیز تبدیل کن.",
+    hero_title_html: "هرگز تنها ننویس.<br><span class=\"amber-text\">نوشتن را به یک هنرِ هیجان‌انگیز</span> تبدیل کن.",
+    hero_desc: "پشتِ یک میزِ مشترک، زیر نورِ چراغ‌های کهربایی بنشین؛ با دو تا چهار نویسنده مسابقه بده و از فصل‌هایتان کتابی واقعی بساز.",
+    gate_desc: "حساب لازم است تا نوشته‌ها، تاریخچه مسابقه‌ها و نشان‌هایت ذخیره بمانند.",
     hero_room: "ساخت اتاق",
     hero_solo: "فردنویسی",
+    shelf_title: "قفسهٔ جامعه 📚",
+    shelf_sub: "تازه‌ترین کتاب‌های هم‌نوشت",
+    shelf_more: "دیدن همهٔ داستان‌ها",
+    shelf_empty: "هنوز کتابی روی قفسه نگذاشته — اولین نفر باش!",
+    shelf_offline: "قفسهٔ جامعه الان در دسترس نیست.",
     sample_topic_label: "نمونه یک مسابقه",
     sample_topic: "آخرین کتاب‌فروشی زمین",
     sample_p1: "سارا",
@@ -3677,10 +3689,18 @@ const I18N = {
     lang_btn: "FA",
     brand_fa: "Hamnevesht",
     brand_en: "هم‌نوشت",
-    hero_title: "One prompt, many writers. Who gets there first?",
-    hero_desc: "Open a room for 2 to 4 friends, pick a topic and write at the same time. You see everyone's word count live.",
+    hero_badge: "A group writing race platform",
+    hero_title: "Never write alone. Turn writing into an exciting craft.",
+    hero_title_html: "Never write alone.<br><span class=\"amber-text\">Turn writing into an exciting craft.</span>",
+    hero_desc: "Pull up a seat at a shared desk under amber lamps; race two to four writers and shape your chapters into a real book.",
+    gate_desc: "An account keeps your writing, race history and badges saved.",
     hero_room: "Create a room",
     hero_solo: "Write solo",
+    shelf_title: "Community shelf 📚",
+    shelf_sub: "The latest books on Hamnevesht",
+    shelf_more: "See all stories",
+    shelf_empty: "No books on the shelf yet — be the first!",
+    shelf_offline: "The community shelf isn't available right now.",
     sample_topic_label: "A sample race",
     sample_topic: "The last bookshop on Earth",
     sample_p1: "Sara",
@@ -3762,6 +3782,7 @@ function applyLanguage(lang) {
 
   const gallery = document.getElementById("view-gallery");
   if (gallery && !gallery.hidden) loadGalleryView();
+  if (lobbyShelfReady) renderLobbyShelf();
   if (!viewPerson.hidden) renderPerson();
 }
 
@@ -4207,6 +4228,81 @@ async function loadGalleryView() {
   }
 }
 
+// Community shelf on the landing: the latest published stories as little books.
+let shelfToken = 0;
+async function renderLobbyShelf() {
+  const shelf = document.getElementById("lobby-shelf");
+  if (!shelf) return;
+  const token = ++shelfToken;
+  const lang = currentLang;
+  const t = I18N[lang];
+  const num = new Intl.NumberFormat(lang === "en" ? "en-US" : "fa-IR");
+  const showMessage = (msg) => {
+    const p = document.createElement("p");
+    p.className = "shelf-empty";
+    p.textContent = msg;
+    shelf.replaceChildren(p);
+  };
+
+  if (!remoteAuth.enabled) { showMessage(t.shelf_offline); return; }
+
+  try {
+    const res = await apiRequest("gallery");
+    if (token !== shelfToken) return;
+    const stories = (res.stories || []).slice(0, 6);
+    if (!stories.length) { showMessage(t.shelf_empty); return; }
+
+    const books = stories.map((st, i) => {
+      const book = document.createElement("button");
+      book.type = "button";
+      book.className = "shelf-book";
+      book.title = lang === "en" ? "Open in the gallery" : "دیدن در گالری";
+
+      const cover = document.createElement("span");
+      cover.className = `shelf-cover hue-${i % 5}`;
+      const mark = document.createElement("span");
+      mark.className = "shelf-cover-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = "❦";
+      const title = document.createElement("strong");
+      title.textContent = st.title || "—";
+      title.dir = "auto";
+      const rule = document.createElement("span");
+      rule.className = "shelf-cover-rule";
+      rule.textContent = `${num.format(Number(st.word_count) || 0)} ${t.word_unit}`;
+      const coverAuthor = document.createElement("span");
+      coverAuthor.className = "shelf-cover-author";
+      coverAuthor.textContent = st.topic ? `«${st.topic}»` : (st.author_name || "—");
+      coverAuthor.dir = "auto";
+      cover.append(mark, title, rule, coverAuthor);
+
+      const meta = document.createElement("span");
+      meta.className = "shelf-meta";
+      const author = document.createElement("span");
+      author.className = "shelf-author";
+      const avatar = document.createElement("span");
+      avatar.className = "shelf-avatar";
+      avatar.textContent = st.author_avatar || "✍️";
+      const name = document.createElement("span");
+      name.textContent = st.author_name || "—";
+      name.dir = "auto";
+      author.append(avatar, name);
+      const likes = document.createElement("span");
+      likes.className = "shelf-likes";
+      likes.textContent = `❤ ${num.format(Number(st.likes) || 0)}`;
+      meta.append(author, likes);
+
+      book.append(cover, meta);
+      book.addEventListener("click", () => document.getElementById("gallery-nav-btn")?.click());
+      return book;
+    });
+    shelf.replaceChildren(...books);
+  } catch {
+    if (token !== shelfToken) return;
+    showMessage(t.shelf_offline);
+  }
+}
+
 // Tap the heart to like; hold it for a second to see who liked the story.
 {
   const gallery = document.getElementById("public-gallery-list");
@@ -4437,6 +4533,10 @@ document.getElementById("gallery-nav-btn")?.addEventListener("click", () => {
   loadGalleryView();
 });
 
+document.querySelectorAll("[data-open-gallery]").forEach((btn) => {
+  btn.addEventListener("click", () => document.getElementById("gallery-nav-btn")?.click());
+});
+
 document.getElementById("gallery-back-btn")?.addEventListener("click", () => {
   renderResumeBanner();
   showView("lobby");
@@ -4566,6 +4666,12 @@ PDF، برای خواندن و چاپ|PDF, to read and print
 درج پاورقی|Insert footnote
 افزودن منبع|Add reference
 درج قالب کامل مقاله|Insert full paper outline
+پلتفرم مسابقهٔ گروهی نوشتن|A group writing race platform
+قفسهٔ جامعه 📚|Community shelf 📚
+تازه‌ترین کتاب‌های هم‌نوشت|The latest books on Hamnevesht
+دیدن همهٔ داستان‌ها|See all stories
+هنوز کتابی روی قفسه نگذاشته — اولین نفر باش!|No books on the shelf yet — be the first!
+قفسهٔ جامعه الان در دسترس نیست.|The community shelf isn't available right now.
 ۳ تا ۱۰ کلمه‌ای|3 to 10 words
 خاطره|A memory
 اعترافی|A confession

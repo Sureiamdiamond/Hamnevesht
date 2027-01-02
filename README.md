@@ -51,7 +51,6 @@ It is a complete product, live at **[hamnevesht.ir](https://hamnevesht.ir)**, bu
 - Read the other writers' pieces after a race and vote for creativity
 - Public **gallery** with likes (hold the like button to see who liked), **leaderboard**, and per-story show / hide on your profile
 - **Admin panel** that switches parts of the site on and off (rules, custom values, rooms, solo, sign-up, publishing, likes, chat) and sets the word and time ceilings
-- **Admin chat** inside the panel, where the two admins pick a role each, with unread count and read marks
 - **Public profiles** with an awards shelf and a bookshelf, opened from the leaderboard or the race results; a profile can be made private
 
 **Experience**
